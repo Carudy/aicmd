@@ -336,6 +336,12 @@ type TaskBackend interface {
 	MarkTaskEscalated(id string, kind core.TaskStatus, now time.Time) (bool, error)
 }
 
+// ServiceDemoter removes a stopped session's residency: watchers and queued work
+// go, and the row returns to an ordinary session. The transcript is untouched.
+type ServiceDemoter interface {
+	DemoteService(name string) error
+}
+
 // ServiceEditor replaces a stopped service's manifest. It is deliberately not a
 // live edit: the session identity, history, and queued events are kept, while the
 // role, workspace, spec, and watcher set are reconciled.

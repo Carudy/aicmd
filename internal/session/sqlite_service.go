@@ -52,6 +52,35 @@ func (s *sqliteStore) SetServiceSpec(name, spec string) error {
 	return changed(res, err, name)
 }
 
+// DemoteService removes a session's residency in one transaction: the watchers
+// and queued events it owned, and the columns that made it a service. A session
+// still scheduled must be stopped by the caller first; the SQL does not check,
+// because the caller holds the runtime that would race it.
+func (s *sqliteStore) DemoteService(name string) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var id string
+	if err := tx.QueryRow(`SELECT id FROM sessions WHERE name = ?`, name).Scan(&id); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("%w: %s", ErrNotFound, name)
+		}
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM watchers WHERE session_id = ?`, id); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM events WHERE session_id = ?`, id); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`UPDATE sessions SET mode = 'chat', state = '', status = '', next_wake = NULL, spec = '' WHERE name = ?`, name); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 // changed turns an UPDATE into an ErrNotFound when no row matched.
 func changed(res sql.Result, err error, name string) error {
 	if err != nil {

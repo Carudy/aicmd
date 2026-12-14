@@ -523,6 +523,24 @@ func (b *serveBackend) EditService(name, manifestText string, approveCommands bo
 	return b.serviceViewLocked(name)
 }
 
+// DemoteService returns a stopped resident session to an ordinary one through the
+// store transaction that clears its schedule, watchers, and queued events.
+func (b *serveBackend) DemoteService(name string) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	store, err := b.serviceStore()
+	if err != nil {
+		return err
+	}
+	if err := store.DemoteService(name); err != nil {
+		if errors.Is(err, session.ErrNotFound) {
+			return fmt.Errorf("%w: %s", runner.ErrNotFound, name)
+		}
+		return err
+	}
+	return nil
+}
+
 func (b *serveBackend) Watchers(sessionID string) ([]runner.WatcherState, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()

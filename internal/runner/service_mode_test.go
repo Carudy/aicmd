@@ -56,6 +56,9 @@ func (p *serviceTestProvider) LastParams() provider.CompletionParams {
 	return p.last
 }
 
+// DemoteService models the store transaction: residency goes, the transcript and
+// identity stay. It records the call so a test can assert the manager reached
+// the backend rather than only editing its own cache.
 type serviceTestBackend struct {
 	meta     Meta
 	provider provider.Provider
@@ -63,6 +66,9 @@ type serviceTestBackend struct {
 	// role overrides the default role, so a test can prepare a session whose role
 	// does not declare a tool the host adds.
 	role string
+	// demoted records the names DemoteService was called with, and what its mode
+	// became; a second demotion of a chat session is refused like the real store.
+	demoted []string
 
 	mu     sync.Mutex
 	events []core.Event
@@ -103,6 +109,27 @@ func (b *serviceTestBackend) PrepareWorkspace(string, string) (*config.UserConfi
 		Context:      config.ContextConfig{KeepTurns: 4, ExecLimit: 8000, HeadLines: 80, TailLines: 40},
 	}
 	return cfg, b.provider, nil, nil, nil, b.meta, nil
+}
+
+func (b *serviceTestBackend) SetServiceSpec(name, spec string) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.spec = spec
+	b.meta.Mode = ModeService
+	return nil
+}
+
+func (b *serviceTestBackend) DemoteService(name string) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.meta.Mode != ModeService {
+		return fmt.Errorf("not a service: %s", name)
+	}
+	b.demoted = append(b.demoted, name)
+	b.meta.Mode = ModeChat
+	b.spec = ""
+	b.state = ""
+	return nil
 }
 
 func (b *serviceTestBackend) AppendEvent(sessionID string, e core.Event) (int64, error) {

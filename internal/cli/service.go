@@ -29,6 +29,7 @@ func serviceHelp() string {
   show, cat <name>               Show the manifest, status, watchers, and next wake
   create, new <name> --file F    Create a service from a manifest [--yes]
   edit, update <name> --file F   Replace a stopped service's manifest [--yes]
+  demote <name>                  Remove the schedule; the session stays a chat session
   rm, delete <name>              Delete the service, its history, and its watchers
   stop, disable <name>           Stop scheduling; a user instruction resumes it
   start, enable <name>           Resume a stopped service and probe immediately
@@ -67,6 +68,12 @@ func runServiceCmd(_ context.Context, args []string, stdout io.Writer, log *tui.
 		return serviceCreate(args[1:], stdout, log)
 	case "edit", "update":
 		return serviceEdit(args[1:], stdout, log)
+	case "demote", "unresident":
+		if len(args) < 2 {
+			log.Errorf("Usage: pai service demote <name>\n")
+			return 1
+		}
+		return serviceDemote(args[1], stdout, log)
 	case "rm", "delete", "del":
 		if len(args) < 2 {
 			log.Errorf("Usage: pai service rm <name>\n")
@@ -89,7 +96,7 @@ func runServiceCmd(_ context.Context, args []string, stdout io.Writer, log *tui.
 		fmt.Fprintln(stdout, serviceHelp())
 		return 0
 	default:
-		log.Errorf("Unknown service command %q; try: list | show | create | edit | rm | stop | start\n", args[0])
+		log.Errorf("Unknown service command %q; try: list | show | create | edit | demote | rm | stop | start\n", args[0])
 		return 1
 	}
 }
@@ -132,6 +139,70 @@ func rmGuard(store session.Store, name, sessionID string) string {
 		}
 	}
 	return ""
+}
+
+// serviceDemote removes a stopped service's schedule through the store
+// transaction, the same path the web UI and the manager use. The session keeps
+// its transcript, role, and directory; only residency goes.
+//
+// The CLI writes while no server runs (a scheduled service would be live), so
+// the checks are repeated here rather than asked of the manager: a running
+// session is refused, a group lead is refused, and a non-lead member leaves its
+// group before the schedule it was admitted for disappears.
+func serviceDemote(name string, stdout io.Writer, log *tui.Logger) int {
+	store, ok := openServiceStore(log)
+	if !ok {
+		return 1
+	}
+	defer store.Close()
+	ss, ok := store.(session.ServiceStore)
+	if !ok {
+		log.Errorf("Error: this session store does not expose service state\n")
+		return 1
+	}
+	info, err := ss.ServiceInfo(name)
+	if err != nil {
+		log.Errorf("Error: %v\n", err)
+		return 1
+	}
+	if info.Mode != session.ModeService {
+		log.Errorf("Error: %q is not a service\n", name)
+		return 1
+	}
+	if info.State != runner.StateStopped && info.State != "" {
+		log.Errorf("Error: %q is running; stop it with `pai service stop %s` first\n", name, name)
+		return 1
+	}
+	if groups, ok := store.(session.GroupStore); ok && info.ID != "" {
+		g, in, err := groups.GroupBySession(info.ID)
+		if err != nil {
+			log.Errorf("Error looking up its group: %v\n", err)
+			return 1
+		}
+		if in {
+			if g.LeadID == info.ID {
+				log.Errorf("Error: %s is the lead of group %q; make another member the lead, or delete the group, first\n", name, g.Name)
+				return 1
+			}
+			if err := groups.RemoveGroupMember(g.ID, info.ID); err != nil {
+				log.Errorf("Error leaving group %q: %v\n", g.Name, err)
+				return 1
+			}
+			fmt.Fprintf(stdout, "left group %s\n", g.Name)
+		}
+	}
+	if ts, ok := store.(session.TaskStore); ok && info.ID != "" {
+		if _, err := ts.OrphanTasksOwnedBy(info.ID, time.Now()); err != nil {
+			log.Errorf("Error releasing its tasks: %v\n", err)
+			return 1
+		}
+	}
+	if err := ss.DemoteService(name); err != nil {
+		log.Errorf("Error removing schedule: %v\n", err)
+		return 1
+	}
+	fmt.Fprintf(stdout, "removed the schedule from %s; it is an ordinary session now\n", name)
+	return 0
 }
 
 // serviceDelete removes a service and everything attached to it. The store is

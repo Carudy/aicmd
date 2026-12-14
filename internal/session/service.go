@@ -47,6 +47,11 @@ type ServiceStore interface {
 	SetNextWake(name string, at *time.Time) error
 	// SetServiceSpec stores the validated manifest JSON for a service.
 	SetServiceSpec(name, spec string) error
+	// DemoteService removes a session's residency: its watchers and queued events
+	// go, and the row returns to an ordinary session with no spec, state, or
+	// next wake. The transcript is untouched; SetServiceSpec can make it resident
+	// again later.
+	DemoteService(name string) error
 
 	// AppendEvent enqueues an event. With a DedupKey, an existing pending event
 	// for the same session and key is replaced and its id returned.

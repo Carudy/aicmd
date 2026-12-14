@@ -29,6 +29,7 @@ $('refresh-service').onclick = () => { loadService().catch(error); };
 $('service-collapse').onclick = () => applyServiceExpanded(!serviceExpanded);
 $('service-edit').onclick = openServiceEdit;
 $('edit-schedule').onclick = openSchedulePromotion;
+$('demote-schedule').onclick = () => { demoteSchedule().catch(error); };
 $('close-edit').onclick = closeServiceEdit;
 $('cancel-edit').onclick = closeServiceEdit;
 $('edit-service').onsubmit = saveServiceManifest;

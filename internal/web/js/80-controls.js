@@ -65,6 +65,11 @@ function controls() {
   const resident = ready && selectedMode === 'service';
   $('edit-schedule').disabled = !configReady;
   $('edit-schedule').textContent = resident ? 'Edit schedule' : 'Add schedule';
+  // Removal is offered only where it can succeed: a resident session that is not
+  // running. The server refuses the rest (a running one would race its timer, a
+  // group lead would orphan the group); hiding the button says so before the click.
+  $('demote-schedule').hidden = !resident;
+  $('demote-schedule').disabled = !configReady;
   $('schedule-state').textContent = !ready
     ? ''
     : resident

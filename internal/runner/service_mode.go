@@ -396,6 +396,94 @@ func (m *Manager) EditService(name, manifest string, approveCommands bool) (Serv
 	return view, nil
 }
 
+// DemoteService returns a resident session to an ordinary one. It is the inverse
+// of promotion: the schedule, the watchers, and any queued work go, and the
+// session keeps its transcript, role, and directory.
+//
+// Two things are refused rather than done quietly. A scheduled session must be
+// stopped first — its timer would otherwise wake a session that no longer has a
+// schedule. A group lead cannot be demoted: the group could no longer be
+// addressed, and leaving the other members behind would be the operator's call,
+// not this call's. Everything else that refers to residency is cleaned up here:
+// group membership, board claims, the scheduler, and the cached record.
+func (m *Manager) DemoteService(name string) error {
+	if strings.TrimSpace(name) == "" {
+		return ErrNotFound
+	}
+	backend, ok := m.backend.(ServiceDemoter)
+	if !ok {
+		return errors.New("this backend cannot demote a session")
+	}
+	finish, err := m.reserveIdle(name)
+	if err != nil {
+		return err
+	}
+	defer finish()
+
+	r, known := m.residentLocked(name)
+	if !known || r.res == residencyNone {
+		return ErrNotFound
+	}
+	if r.res == residencyScheduled {
+		return errors.New("stop the session before removing its schedule")
+	}
+
+	// Leave the group first: membership is defined as residency, and a member
+	// that is no longer resident could still be mailed and could still receive a
+	// roster it has no tools to answer with. The lead is refused, not reassigned.
+	//
+	// reserveIdle returned with m.mu held, so every manager helper reached from
+	// here uses its *Locked form: taking the lock again would deadlock.
+	var leftGroup string
+	if groups, ok := m.backend.(GroupBackend); ok && r.id != "" {
+		g, in, err := groups.GroupBySession(r.id)
+		if err != nil {
+			return err
+		}
+		if in {
+			if g.LeadID == r.id {
+				return fmt.Errorf("%s is the lead of group %q; make another member the lead, or delete the group, before removing its schedule", name, g.Name)
+			}
+			admin, ok := m.backend.(GroupAdminBackend)
+			if !ok {
+				return errors.New("this host cannot edit groups")
+			}
+			if err := admin.RemoveGroupMember(g.Name, name); err != nil {
+				return err
+			}
+			m.diagLocked(Diagnostic{Session: g.Name, Kind: "group", Subject: name, Outcome: "left", Detail: "schedule removed"})
+			leftGroup = g.Name
+		}
+	}
+
+	// Claims the session held return to its group board instead of vanishing with
+	// its residency, the same rule deleting a session follows.
+	if ts, ok := m.backend.(TaskBackend); ok && r.id != "" {
+		if _, err := ts.OrphanTasksOwnedBy(r.id, time.Now()); err != nil {
+			m.diagLocked(Diagnostic{Session: name, Kind: "board", Outcome: "failed",
+				Detail: "release tasks: " + err.Error()})
+		}
+	}
+
+	m.scheduler.Unregister(name)
+	if err := backend.DemoteService(name); err != nil {
+		return err
+	}
+	delete(m.residents, name)
+	// The other members' rosters just shrank; flag them so their next activation
+	// is prepared with the smaller one. The demoted session itself is no longer
+	// resident, so nothing wakes it to notice.
+	if leftGroup != "" {
+		for _, member := range m.groupMemberNames(leftGroup) {
+			if w := m.entries[member]; w != nil && w.mode == ModeService {
+				w.groupDirty = true
+			}
+		}
+	}
+	m.diagLocked(Diagnostic{Session: name, Kind: "service", Outcome: "demoted"})
+	return nil
+}
+
 // ServiceView reports one resident session: durable state from the store, plus
 // the live phase and last error when the worker is prepared. It is the read side
 // of `pai service show`, available while a server holds the store lock.

@@ -329,6 +329,22 @@ function openSchedulePromotion() {
   if (goal) goal.focus();
 }
 
+// Demotion is the inverse of promotion: the schedule, its watchers, and queued
+// work go, and the session stays an ordinary one with its transcript. It is a
+// separate action because it is destructive — a running session or a group lead
+// is refused by the server, and that refusal is the point.
+async function demoteSchedule() {
+  if (!selected) return;
+  const name = selected;
+  if (!confirm('Remove the schedule from "' + name + '"? Its watchers and queued events are removed; the transcript is kept.')) return;
+  try {
+    await api('service/demote', {name});
+    toast('schedule removed; this session is a chat session again');
+    await select(name);
+    await sessions(true).catch(() => {});
+  } catch (e) { error(e); }
+}
+
 async function serviceControl(kind) {
   if (!selected) return;
   try {
