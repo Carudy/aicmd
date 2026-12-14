@@ -644,6 +644,19 @@ assert.equal(threshold.get('apply-compact-after').disabled, true, 'Apply is disa
 threshold.run("modelBlocked = false; $('compact-after').value = '90000'; compactAfterDirty = true; compactAfterControls();");
 assert.equal(threshold.get('apply-compact-after').disabled, false, 'a changed value enables Apply');
 
+// A session's kind is a setting: the same control that edits a resident session's
+// schedule offers to add one to a chat session, and says which it will do.
+const schedule = browser();
+schedule.run("selected = 'one'; selectedMode = 'chat'; modelBlocked = false; sessionMetadata({name:'one', mode:'chat'}); controls();");
+assert.equal(schedule.get('edit-schedule').textContent, 'Add schedule', 'a chat session is offered a schedule');
+assert.match(schedule.get('schedule-state').textContent, /eligible for a group/, 'and the entry says what it buys');
+assert.equal(schedule.get('edit-schedule').disabled, false, 'an idle session can be promoted');
+schedule.run("sessionMetadata({name:'one', mode:'service'}); controls();");
+assert.equal(schedule.get('edit-schedule').textContent, 'Edit schedule', 'a resident session edits the one it has');
+assert.match(schedule.get('schedule-state').textContent, /may join a group/, 'and the state line reflects residency');
+schedule.run("modelBlocked = true; controls();");
+assert.equal(schedule.get('edit-schedule').disabled, true, 'a busy session cannot change its kind');
+
 // A chained command in a chat card is numbered at its operators, like the CLI,
 // rather than arriving as one long wrapped line. A single command stays plain.
 const commands = browser();

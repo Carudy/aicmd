@@ -291,11 +291,34 @@ function openServiceEdit() {
   if (input) input.value = view.manifest_toml || serviceDraftToTOML(editor.draft);
   paintServiceEditor(editor);
   $('service-approve-edit').checked = false;
+  $('edit-title').textContent = 'Edit manifest';
   $('edit-panel').hidden = false;
   const goal = serviceEditorEl(editor, 'goal');
   if (goal) goal.focus();
 }
 function closeServiceEdit() { $('edit-panel').hidden = true; }
+
+// A chat session has no service view, so nothing in the panel can be edited. This
+// opens the same editor with an empty draft, pre-filled from what the session
+// already is: its role and directory, which a promotion may not change once the
+// session has history. Saving writes a manifest, which is what makes the session
+// resident — the same write `pai service edit` performs.
+function openSchedulePromotion() {
+  if (!selected) return;
+  const editor = serviceEditors.edit;
+  editor.draft = blankServiceDraft();
+  editor.draft.role = savedRole || '';
+  editor.draft.workspace = savedCwd || '';
+  editor.mode = 'form';
+  const input = serviceEditorEl(editor, 'tomlInput');
+  if (input) input.value = serviceDraftToTOML(editor.draft);
+  paintServiceEditor(editor);
+  $('service-approve-edit').checked = false;
+  $('edit-title').textContent = 'Give this session a schedule';
+  $('edit-panel').hidden = false;
+  const goal = serviceEditorEl(editor, 'goal');
+  if (goal) goal.focus();
+}
 
 async function serviceControl(kind) {
   if (!selected) return;

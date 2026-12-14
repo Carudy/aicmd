@@ -57,6 +57,16 @@ function controls() {
     : sessionBusy
       ? 'Enter to send · Shift+Enter for newline · While busy: Sends queue, Steer redirects, Cancel stops'
       : 'Enter to send · Shift+Enter for newline';
+  // A session's kind is a setting. Adding a schedule needs an idle worker for the
+  // same reason the other session settings do: it retires the runtime.
+  const resident = ready && selectedMode === 'service';
+  $('edit-schedule').disabled = !configReady;
+  $('edit-schedule').textContent = resident ? 'Edit schedule' : 'Add schedule';
+  $('schedule-state').textContent = !ready
+    ? ''
+    : resident
+      ? 'This session runs on its own schedule, so it may join a group.'
+      : 'Adding a schedule gives this session watchers and makes it eligible for a group.';
 }
 // ── Trust-all switch ────────────────────────────────────────
 // A per-session auto-approval toggle. The server is the authority (it keeps the

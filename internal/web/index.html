@@ -205,6 +205,15 @@
                                 </form>
                             </div>
                             <p id="model-hint" class="settings-note">Suggestions are the configured default and saved session models. Type any configured provider:model; spaces around the colon are accepted.</p>
+                            <!-- A session's kind is a setting, not a birthmark: this is where
+                                 a chat session gains a schedule (and with it the watcher and
+                                 group tools), and where a resident one is edited. -->
+                            <div class="config-row">
+                                <form id="schedule-form" aria-label="Session schedule">
+                                    <span id="schedule-state" class="settings-note"></span>
+                                    <button id="edit-schedule" type="button" title="Give this session a schedule, or edit the one it has" disabled>Add schedule</button>
+                                </form>
+                            </div>
                         </div>
                     </dialog>
                 </header>
@@ -451,7 +460,7 @@
                     <button id="close-edit" type="button" title="Close" aria-label="Close">✕</button>
                 </header>
                 <form id="edit-service" class="create-form">
-                    <p class="muted">Editing is only allowed while the service is stopped; the session history is kept.</p>
+                    <p class="muted" id="edit-service-note">Editing is only allowed while the service is stopped; the session history is kept.</p>
                     <div id="edit-service-tabs" class="session-tabs" role="tablist" aria-label="Manifest editor">
                         <button id="edit-service-tab-form" type="button" role="tab" aria-selected="true">Form</button
                         ><button id="edit-service-tab-toml" type="button" role="tab" aria-selected="false">TOML</button>

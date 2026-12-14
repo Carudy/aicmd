@@ -77,8 +77,18 @@ async function saveServiceManifest(e) {
   try {
     const view = await api('service/edit', {name, manifest, approve_commands: $('service-approve-edit').checked});
     if (selected !== name) return;
-    serviceView = view;
+    // Promotion changes the session's kind. Reloading it re-reads the snapshot,
+    // which carries the new mode, so the panel and the row's state line describe
+    // the session it now is instead of the chat session it was.
+    const promoted = selectedMode !== 'service';
     closeServiceEdit();
+    if (promoted) {
+      await select(name);
+      await sessions(true).catch(() => {});
+      toast('schedule added; the session is resident now');
+      return;
+    }
+    serviceView = view;
     paintService();
     toast('manifest saved; start the service to apply it');
     await sessions(true).catch(() => {});
