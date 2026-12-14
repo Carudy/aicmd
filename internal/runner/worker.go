@@ -100,7 +100,9 @@ func (w *worker) run() {
 		// though the port is bound.
 		w.sessionID = meta.ID
 		if meta.ID != "" {
-			w.m.mu.Lock()
+			// m.mu is already held above: this block used to lock again, and Go's
+			// mutex is not reentrant, so the first message of a chat session with an
+			// id deadlocked this worker and froze the whole manager with it.
 			// Presence is the board's address; it carries no residency, because a
 			// chat-only session has no wake and must not look schedulable.
 			if r, ok := w.m.residentLocked(w.name); ok {
@@ -109,7 +111,6 @@ func (w *worker) run() {
 			} else {
 				w.m.setResidentLocked(resident{name: w.name, id: meta.ID})
 			}
-			w.m.mu.Unlock()
 		}
 		w.rt = rt
 		// Seed the conversation's grants, so a command the user already trusted for
