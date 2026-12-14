@@ -160,19 +160,29 @@ function flushReasoning() {
   // newest first. The log itself is re-rendered from the array so both orders
   // and the bound live in one place, and the streaming preview clears.
   if (thinking) {
-    reasoningLog.unshift(thinking);
+    reasoningLog.unshift({text: thinking, at: Date.now()});
     while (reasoningLog.length > activityLimit) reasoningLog.pop();
     renderReasoningLog();
   }
   clearReasoning();
 }
+// A clock for the reasoning log: the panel is newest-first, so a reader needs to
+// know which block came when without a date. HH:MM:SS.
+function formatClock(ms) {
+  const d = new Date(ms);
+  if (isNaN(d.getTime())) return '';
+  const pad = n => String(n).padStart(2, '0');
+  return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+}
 function renderReasoningLog() {
   const host = $('reasoning-log');
   host.replaceChildren();
-  for (const body of reasoningLog) {
+  for (const entry of reasoningLog) {
     const block = document.createElement('details');
     block.className = 'reasoning-block';
-    block.append(text('summary', 'Reasoning'), text('pre', body));
+    const summary = text('summary', '', 'reasoning-summary');
+    summary.append(text('span', 'Reasoning'), text('span', formatClock(entry.at), 'reasoning-clock'));
+    block.append(summary, text('pre', entry.text));
     host.append(block);
   }
   const ctx = $('reasoning-widget');

@@ -457,25 +457,24 @@
                         >
                             Compress now
                         </button>
-                        <!-- Reasoning is a sub-widget of the context panel, like the
-                             session list: newest first, bounded by its own height and
-                             block count. It is the model's scratchpad, not part of the
-                             transcript, and it leaves the conversation to the answers. -->
-                        <section id="reasoning-widget" class="reasoning-widget" aria-label="Reasoning" hidden>
-                            <div id="reasoning-head" class="reasoning-head">
-                                <span>Reasoning</span>
-                                <span id="reasoning-status" class="muted">thinking…</span>
-                            </div>
-                            <details id="reasoning-preview" class="reasoning-card" aria-label="Current reasoning" open hidden>
-                                <summary id="reasoning-summary">Thinking…</summary>
-                                <pre id="reasoning-text"></pre>
-                            </details>
-                            <div id="reasoning-log" class="reasoning-log" hidden></div>
-                        </section>
                     </div>
                     <div id="events" role="log" aria-label="Context events">
                         <div id="live-progress"></div>
                     </div>
+                    <!-- Reasoning is the model's scratchpad, newest first, filling the
+                         rest of the context panel: the streaming block on top, finished
+                         blocks collapsed below with their clock. Not part of the transcript. -->
+                    <section id="reasoning-widget" class="reasoning-widget" aria-label="Reasoning" hidden>
+                        <div id="reasoning-head" class="reasoning-head">
+                            <span>Reasoning</span>
+                            <span id="reasoning-status" class="muted">thinking…</span>
+                        </div>
+                        <details id="reasoning-preview" class="reasoning-card" aria-label="Current reasoning" open hidden>
+                            <summary id="reasoning-summary">Thinking…</summary>
+                            <pre id="reasoning-text"></pre>
+                        </details>
+                        <div id="reasoning-log" class="reasoning-log" hidden></div>
+                    </section>
                 </div>
                 <div id="log-pane" class="log-pane" role="log" aria-label="Host diagnostics">
                     <p id="diagnostics-empty" class="muted">

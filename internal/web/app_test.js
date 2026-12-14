@@ -119,6 +119,7 @@ assert.equal(recovery.get('reasoning-log').hidden, false, 'the finished block is
 assert.equal(recovery.get('reasoning-log').children.length, 1);
 assert.equal(recovery.get('reasoning-log').children[0].tag, 'details', 'a finished block is collapsible');
 assert.match(recovery.get('reasoning-log').children[0].textContent, /first second third/, 'the block keeps the whole reasoning');
+assert.ok(descendants(recovery.get('reasoning-log')).concat(recovery.get('reasoning-log').children[0].children.flatMap(n => n.children || [])).some(n => n.className === 'reasoning-clock'), 'the finished block carries a timestamp');
 const progress = browser();
 progress.run("selected='one'; $('login').hidden=true; snapshot({state:'starting',queued:0})");
 assert.equal(progress.get('run-progress').hidden, false);
@@ -335,8 +336,8 @@ page.run("historyTotal=0; activity({type:'tool_call',data:{Name:'execute',Detail
 assert.equal(page.get('reasoning-preview').hidden, true);
 assert.equal(page.get('reasoning-text').textContent, '');
 assert.equal(page.get('live-progress').children.length, 0, 'tools are not logged in the context panel');
-assert.equal(page.get('reasoning-log').children.length, 1, 'the finished reasoning block lands in the transcript flow');
-assert.match(page.get('reasoning-log').textContent, /first second/, 'finished reasoning is appended inline');
+assert.equal(page.get('reasoning-log').children.length, 1, 'the finished reasoning block lands in the reasoning widget');
+assert.match(page.get('reasoning-log').textContent, /first second/, 'finished reasoning is kept newest-first');
 assert.ok(!page.get('live-progress').textContent.includes('echo ok'), 'tool calls and output are not logged in the context panel');
 // The stored observation is written by the loop as "[exec result]: exit code N"
 // followed by the output; the fixture uses that shape so the card is what a

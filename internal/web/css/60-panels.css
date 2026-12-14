@@ -7,11 +7,11 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
-    /* Bounded against the viewport, not a percentage of a panel whose height is
-       auto: the widget must never push the context events off the screen. */
-    max-height: min(45vh, 360px);
+    /* Fills the rest of the context panel down to the bottom edge: the panel is a
+       flex column, so the widget takes what the fixed parts leave. */
+    flex: 1 1 0;
     min-height: 0;
-    margin-top: 8px;
+    margin: 8px 16px 12px;
     padding-top: 8px;
     border-top: 1px solid var(--border);
 }
@@ -35,6 +35,7 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
+    flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -86,6 +87,21 @@
     color: var(--muted);
 }
 
+/* The streaming block is the one being written, so it gets more room than a
+   collapsed history block while the model is thinking. */
+#reasoning-preview pre {
+    max-height: 32vh;
+}
+
+#reasoning-preview .reasoning-clock,
+.reasoning-block .reasoning-clock {
+    margin-left: auto;
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    opacity: 0.8;
+}
+
 /* ── Activity panel ────────────────────────────────────────── */
 
 #activity {
@@ -130,7 +146,8 @@
 
 /* The figure stays put; the context feed scrolls under it. */
 #context-pane #events {
-    flex: 1 1 0;
+    flex: 0 1 auto;
+    max-height: 30%;
     min-height: 0;
     overflow: auto;
     padding: 0 16px 12px;
