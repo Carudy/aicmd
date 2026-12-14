@@ -156,28 +156,36 @@ function shellSegments(command) {
   return segments.every(Boolean) ? segments : [command];
 }
 function flushReasoning() {
-  // The finished block becomes a collapsed card in the transcript flow, so the
-  // reader can open it where the step happened; the streaming preview clears.
+  // The finished block goes to the top of the context panel's reasoning widget,
+  // newest first. The log itself is re-rendered from the array so both orders
+  // and the bound live in one place, and the streaming preview clears.
   if (thinking) {
-    const block = document.createElement('details');
-    block.className = 'reasoning-block';
-    block.append(text('summary', 'Reasoning'), text('pre', thinking));
-    const host = $('reasoning-log');
-    host.append(block);
-    host.hidden = false;
-    reasoningLog.push(thinking);
-    while (reasoningLog.length > activityLimit) {
-      reasoningLog.shift();
-      if (host.firstElementChild) host.firstElementChild.remove();
-    }
+    reasoningLog.unshift(thinking);
+    while (reasoningLog.length > activityLimit) reasoningLog.pop();
+    renderReasoningLog();
   }
   clearReasoning();
 }
+function renderReasoningLog() {
+  const host = $('reasoning-log');
+  host.replaceChildren();
+  for (const body of reasoningLog) {
+    const block = document.createElement('details');
+    block.className = 'reasoning-block';
+    block.append(text('summary', 'Reasoning'), text('pre', body));
+    host.append(block);
+  }
+  const ctx = $('reasoning-widget');
+  host.hidden = reasoningLog.length === 0;
+  ctx.hidden = reasoningLog.length === 0 && thinking === '';
+  $('reasoning-status').textContent = thinking ? 'thinking…' : 'done';
+}
 function clearReasoning() {
   thinking = ''; $('reasoning-text').textContent = ''; $('reasoning-preview').hidden = true; $('reasoning-preview').open = false;
+  renderReasoningLog();
 }
 function clearReasoningLog() {
-  reasoningLog = []; $('reasoning-log').replaceChildren(); $('reasoning-log').hidden = true;
+  reasoningLog = []; thinking = ''; renderReasoningLog();
 }
 // The new-session role is a radio grid, so every choice is visible at once
 // instead of hidden behind a dropdown.

@@ -78,7 +78,7 @@ function snapshot(s) {
     else if (s.reasoning !== undefined) {
       thinking = String(s.reasoning).slice(-liveTextLimit);
       $('reasoning-text').textContent = thinking;
-      if (thinking) showReasoning(); else $('reasoning-preview').hidden = true;
+      if (thinking) showReasoning(); else { $('reasoning-preview').hidden = true; $('reasoning-status').textContent = 'done'; }
       $('reasoning-text').scrollTop = $('reasoning-text').scrollHeight;
     }
   const detail = s.active_tool ? statusText(s.active_tool.Detail) : '';

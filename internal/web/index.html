@@ -339,16 +339,6 @@
                                 </p>
                             </div>
                         </section>
-                        <!-- Reasoning is part of the transcript flow: it expands while
-                             the model thinks, collapses to one line when the step ends.
-                             A floating box covered the conversation and could be lost
-                             offscreen. Finished blocks live in the log; the preview is
-                             the one still streaming. -->
-                        <div id="reasoning-log" class="reasoning-log" hidden></div>
-                        <details id="reasoning-preview" class="reasoning-card" aria-label="Reasoning" open hidden>
-                            <summary id="reasoning-summary">Thinking…</summary>
-                            <pre id="reasoning-text"></pre>
-                        </details>
                     </div>
                     <button id="prev-input" type="button" title="Jump to the previous instruction" aria-label="Jump to the previous instruction" hidden>↑</button>
                     <button id="to-bottom" type="button" title="Jump to the latest message" aria-label="Jump to the latest message" hidden>↓</button>
@@ -467,6 +457,21 @@
                         >
                             Compress now
                         </button>
+                        <!-- Reasoning is a sub-widget of the context panel, like the
+                             session list: newest first, bounded by its own height and
+                             block count. It is the model's scratchpad, not part of the
+                             transcript, and it leaves the conversation to the answers. -->
+                        <section id="reasoning-widget" class="reasoning-widget" aria-label="Reasoning" hidden>
+                            <div id="reasoning-head" class="reasoning-head">
+                                <span>Reasoning</span>
+                                <span id="reasoning-status" class="muted">thinking…</span>
+                            </div>
+                            <details id="reasoning-preview" class="reasoning-card" aria-label="Current reasoning" open hidden>
+                                <summary id="reasoning-summary">Thinking…</summary>
+                                <pre id="reasoning-text"></pre>
+                            </details>
+                            <div id="reasoning-log" class="reasoning-log" hidden></div>
+                        </section>
                     </div>
                     <div id="events" role="log" aria-label="Context events">
                         <div id="live-progress"></div>

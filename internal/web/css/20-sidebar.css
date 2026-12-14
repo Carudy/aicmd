@@ -243,9 +243,9 @@ header p {
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    /* A little air under the last row: the list touching the panel edge read as
-       clipped rather than ended. */
-    padding-bottom: 10px;
+    /* One row's worth of air under the last item: the list touching the panel edge
+       read as clipped rather than ended, and a couple of pixels was invisible. */
+    padding-bottom: 30px;
 }
 
 #groups-body[hidden] {

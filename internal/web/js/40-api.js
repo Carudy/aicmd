@@ -60,9 +60,14 @@ function initDraggable(el, handle, key) {
   el.addEventListener('pointercancel', end);
 }
 function initPendingDrag() { initDraggable($('pending'), '#pending-title'); }
-// Reasoning is an inline card in the transcript flow, so there is nothing to drag
-// or park. Showing it opens the card while the model is still thinking.
-function showReasoning() { $('reasoning-preview').hidden = false; $('reasoning-preview').open = true; }
+// Reasoning is a sub-widget of the context panel, not a floating box: showing it
+// reveals the widget and opens the streaming block while the model is thinking.
+function showReasoning() {
+  $('reasoning-widget').hidden = false;
+  $('reasoning-status').textContent = 'thinking…';
+  $('reasoning-preview').hidden = false;
+  $('reasoning-preview').open = true;
+}
 const text = (tag, value, className) => { const node = document.createElement(tag); node.textContent = value; if (className) node.className = className; return node; };
 // A small inline spinner for a fetch that should not block the rest of the UI.
 function spinner() { const node = text('span', '⏳', 'busy-indicator'); node.setAttribute('aria-hidden', 'true'); return node; }

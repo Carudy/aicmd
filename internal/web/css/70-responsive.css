@@ -201,15 +201,17 @@
     --muted: #9298a2;
     --border: #333842;
     --accent: #9aa7ff;
-    --green: #7bdcaa;
+    --green: #6fbf95;
     --red: #ff97a3;
-    --inform-bg: #1c2b24;
+    /* A softer wash in the dark theme: the light #edf6f0 at this luminance read as a
+       sickly glow behind grey text, so the card is a touch more neutral. */
+    --inform-bg: #1b2723;
     --link: #8cd4d2;
     --link-bg: #1d3033;
     --link-ink: #b2e9e4;
     --link-border: #4d8a88;
-    --complete-bg: #1b3527;
-    --complete-ink: #8ee0ae;
+    --complete-bg: #1d2f26;
+    --complete-ink: #8fd3ad;
     /* Code sits a touch below the body ink, so a block is never the brightest
        thing on the card. The diff tints run stronger than light mode's: a 7%
        wash over a dark surface is nearly invisible. */
