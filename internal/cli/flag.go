@@ -18,6 +18,7 @@ type CliFlags struct {
 	Attach    string
 	Continue  bool
 	NoSession bool
+	TrustAll  bool
 	Input     string
 }
 
@@ -61,6 +62,8 @@ func GetFlags(args []string) (CliFlags, bool, error) {
 	fs.BoolVar(&flags.Continue, "C", false, "resume the most recent session (shorthand)")
 
 	fs.BoolVar(&flags.NoSession, "no-session", false, "do not persist this run")
+
+	fs.BoolVar(&flags.TrustAll, "trust-all", false, "skip every confirmation for this run (commands, file changes, custom tools)")
 
 	if err := fs.Parse(args); err != nil {
 		return flags, false, err

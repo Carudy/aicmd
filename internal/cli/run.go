@@ -143,6 +143,8 @@ func runChat(ctx context.Context, args []string, stdout io.Writer, log *tui.Logg
 		Sessions:    controller,
 		SessionName: sessionName,
 		ArchiveDir:  archiveDir(sessionName),
+		// A debugging run asked for no confirmations; /trust-all can change it later.
+		TrustAll: flags.TrustAll,
 	}
 	if sess != nil {
 		// Pin the session's birth into the head: it is what the session was created

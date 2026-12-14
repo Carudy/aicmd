@@ -75,6 +75,14 @@ func init() {
 			run:     runTrusted,
 		},
 		{
+			name:    "trust-all",
+			usage:   "/trust-all [on|off]",
+			summary: "Toggle skipping every confirmation for this run",
+			maxArgs: 1,
+			check:   checkOnOff,
+			run:     runTrustAll,
+		},
+		{
 			name:    "role",
 			usage:   "/role [name]",
 			summary: "Show or switch the active role",
@@ -213,9 +221,51 @@ func runTrusted(c *conversation, _ []string) (cmdOutcome, string) {
 		}
 		return strings.Join(items, ", ")
 	}
-	c.output(fmt.Sprintf("trusted for this run only:\n  commands: %s\n  tools:    %s\n  paths:    %s\ntrusted from config (all runs):\n  commands: %s\n  tools:    %s\n  paths:    %s",
+	skip := "off"
+	if c.rt.TrustAll {
+		skip = "on — every confirmation is granted without asking"
+	}
+	c.output(fmt.Sprintf("skip all confirmations (this run): %s\ntrusted for this run only:\n  commands: %s\n  tools:    %s\n  paths:    %s\ntrusted from config (all runs):\n  commands: %s\n  tools:    %s\n  paths:    %s",
+		skip,
 		list(c.rt.TrustedCmds), list(c.rt.TrustedTools), list(c.rt.TrustedPaths),
 		list(c.cfg.TrustedCmds), list(c.cfg.TrustedTools), list(c.cfg.TrustedPaths)))
+	return cmdHandled, ""
+}
+
+// checkOnOff accepts the single optional on/off argument shared by boolean commands.
+func checkOnOff(args []string) error {
+	if len(args) == 0 {
+		return nil
+	}
+	switch strings.ToLower(args[0]) {
+	case "on", "off", "true", "false", "yes", "no":
+		return nil
+	}
+	return fmt.Errorf("expected on or off, got %q", args[0])
+}
+
+// runTrustAll flips the run's skip-all switch. With no argument it reports the
+// current state instead of guessing, so /trust-all is safe to type to ask.
+func runTrustAll(c *conversation, args []string) (cmdOutcome, string) {
+	if len(args) == 0 {
+		state := "off"
+		if c.rt.TrustAll {
+			state = "on"
+		}
+		c.output(fmt.Sprintf("skip all confirmations: %s. Use /trust-all on|off to change it.", state))
+		return cmdHandled, ""
+	}
+	on := false
+	switch strings.ToLower(args[0]) {
+	case "on", "true", "yes":
+		on = true
+	}
+	c.rt.TrustAll = on
+	if on {
+		c.output("Every confirmation is now granted without asking, for this run only. /trust-all off restores them.")
+	} else {
+		c.output("Confirmations are asked again.")
+	}
 	return cmdHandled, ""
 }
 

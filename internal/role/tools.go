@@ -61,6 +61,9 @@ func segmentTexts(cmd string) []string {
 // "trust from now on" to, so it asks a plain yes/no rather than offering a grant
 // that could not be limited.
 func confirmCommand(rt *Runtime, title string, untrusted []string) (core.TrustChoice, error) {
+	if rt.TrustAll {
+		return core.TrustSession, nil
+	}
 	if len(untrusted) > 0 {
 		if conv, ok := rt.Prompter.(core.CommandConfirmer); ok {
 			return conv.ConfirmCommand(title, untrusted)
@@ -87,6 +90,9 @@ var unsafeTrustNames = map[string]bool{
 // confirmPath asks about a file change outside the trusted paths, offering the
 // trust choices when the prompter supports them and a plain yes/no otherwise.
 func confirmPath(rt *Runtime, title, dir string) (core.TrustChoice, error) {
+	if rt.TrustAll {
+		return core.TrustSession, nil
+	}
 	if pc, ok := rt.Prompter.(core.PathConfirmer); ok {
 		return pc.ConfirmPath(title, dir)
 	}

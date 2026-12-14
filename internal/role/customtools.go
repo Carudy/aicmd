@@ -37,6 +37,9 @@ func applyToolTrust(rt *Runtime, choice core.TrustChoice, names []string, persis
 // confirmTool asks about an untrusted custom tool, offering the trust choices
 // when the prompter supports them and a plain yes/no otherwise.
 func confirmTool(rt *Runtime, title string, untrusted []string, persistent, trustAll bool) (core.TrustChoice, error) {
+	if rt.TrustAll {
+		return core.TrustSession, nil
+	}
 	if len(untrusted) > 0 {
 		if tc, ok := rt.Prompter.(core.ToolConfirmer); ok {
 			return tc.ConfirmTool(title, untrusted, persistent, trustAll)

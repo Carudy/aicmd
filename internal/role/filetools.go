@@ -234,7 +234,7 @@ func readOne(ctx context.Context, cfg *config.UserConfig, rt *Runtime, reason, p
 	trusted := tool.IsTrustedPathAt(resolved, rt.trustedPaths(cfg), rt.WorkingDir)
 	rt.Observer.ToolCall(core.ToolCall{Name: "read", Target: path, Detail: fmt.Sprintf("from line %d, up to %d lines", p.Offset, p.Limit), Reason: reason, Trusted: trusted})
 	announced = true
-	if cfg.ConfirmRead && !trusted {
+	if cfg.ConfirmRead && !trusted && !rt.TrustAll {
 		ok, err := rt.Prompter.Confirm(fmt.Sprintf("Read %s?", path))
 		if err != nil {
 			return fail(fmt.Errorf("user interaction error: %w", err))

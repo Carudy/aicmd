@@ -71,6 +71,11 @@ type Runtime struct {
 	Hops  int
 	// SessionName is the conversation's initial storage name ("" = ephemeral).
 	SessionName string
+	// TrustAll skips every confirmation for this run: commands, file changes, and
+	// custom tools are granted without prompting. It exists for a run the operator
+	// starts deliberately with --trust-all, so a debugging session is not a stream
+	// of modals; it is never persisted and is reported as such by /trusted.
+	TrustAll bool
 	// GroupName is the group this session belongs to, when it has one. It is only
 	// used to label delivered mail ("in group X"); addressing never depends on it.
 	GroupName string
