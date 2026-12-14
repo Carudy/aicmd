@@ -74,27 +74,15 @@
     font-weight: 800;
 }
 
-/* Which machine this tab is driving. Set after the first /api/info response, so it
-   stays hidden until there is something to say. */
+/* Which machine this tab is driving, and which build is answering. Set after the
+   first /api/info response, so it stays hidden until there is something to say. */
 .brand .identity {
-    margin: 4px 0 0;
-    font-size: 12px;
-    text-align: center;
-    color: var(--muted);
-    overflow-wrap: anywhere;
-}
-
-/* Which build is answering. Quiet and small: it is a fact, not a heading. */
-.brand .version {
     margin: 2px 0 0;
     font-size: 11px;
     text-align: center;
     color: var(--muted);
-    letter-spacing: 0.4px;
-}
-
-.brand .version[hidden] {
-    display: none;
+    overflow-wrap: anywhere;
+    letter-spacing: 0.3px;
 }
 
 .brand .identity[hidden] {

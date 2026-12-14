@@ -21,6 +21,9 @@ function controls() {
   const ready = !!selected, filled = !!$('message').value.trim();
   const startSend = selectedMode === 'service' && serviceView && String(serviceView.state || '') === 'stopped';
   $('send').disabled = !ready || !filled;
+  // The compact row drops Cancel; a run in flight still needs a stop button, so
+  // the class below tells the stylesheet to keep it while busy.
+  $('composer').classList.toggle('composer-busy', !!sessionBusy);
   $('send').textContent = startSend ? 'Start & send' : 'Send';
   $('send').title = startSend
     ? 'Resume this stopped service and send the instruction'

@@ -54,7 +54,8 @@
             <aside id="sidebar" aria-label="Session sidebar">
                 <div class="brand">
                     <center><h1>✦ PAI</h1></center>
-                    <p id="version" class="version" hidden></p>
+                    <!-- One line for host and build: two centred lines cost a row of
+                         the sidebar for two short facts that belong together. -->
                     <p id="identity" class="identity" hidden></p>
                 </div>
                 <hr class="response-divider">
@@ -351,19 +352,19 @@
                 </div>
                 <div class="composer-dock" id="composer-dock">
                     <form id="composer">
-                        <!-- On a phone the two trust switches and four buttons would take
-                             every remaining row. This toggle collapses them into a single
-                             line; it is hidden on a wide screen, where the dock is thin. -->
-                        <button
-                            id="composer-options"
-                            type="button"
-                            class="composer-options"
-                            aria-controls="composer-trust apply-plan steer"
-                            aria-expanded="false"
-                        >
-                            <span class="config-caret" aria-hidden="true">▾</span> Options &amp; trust
-                        </button>
+                        <!-- The caret is in the row so the compact form is genuinely one
+                             line: the input and Send. Expanding brings back the trust
+                             switches and the occasional replies. -->
                         <div class="composer-row">
+                            <button
+                                id="composer-options"
+                                type="button"
+                                class="composer-options"
+                                aria-controls="composer-trust apply-plan steer cancel"
+                                aria-expanded="true"
+                                aria-label="Toggle the composer's optional controls"
+                                title="Collapse to a single line (input and Send), or show the switches and replies"
+                            ><span class="config-caret" aria-hidden="true">▾</span></button>
                             <div class="composer-trust" id="composer-trust">
                                 <label
                                     class="switch"
@@ -471,6 +472,10 @@
                     <div id="diagnostics"></div>
                 </div>
             </aside>
+            <!-- Drag strips for the two side columns. A wide screen resizes them;
+                 below 1150px they are drawers and the strips are hidden. -->
+            <div id="sidebar-resize" class="col-resize" role="separator" aria-orientation="vertical" aria-label="Resize session sidebar" tabindex="0"></div>
+            <div id="activity-resize" class="col-resize" role="separator" aria-orientation="vertical" aria-label="Resize context panel" tabindex="0"></div>
             <!-- Dims the conversation while a drawer covers it on a small screen, and
                  closes that drawer when tapped. Presentation only: the drawer buttons
                  and Escape are the accessible paths, this is the thumb-sized one. -->

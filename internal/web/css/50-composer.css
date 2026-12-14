@@ -1,24 +1,63 @@
 /* 50 composer — the composer, reasoning preview, activity log, and context inspector */
 /* ── Composer ──────────────────────────────────────────────── */
 
-/* The fold control is shown at every width now, because what it folds is optional
-   chrome at every width. */
+/* The caret that folds the composer back to one line. It sits in the row at
+   every width, so a fold always has a way back. */
 .composer-options {
-    /* Visible at every width: the fold is a preference, and a preference with no
-       control is a trap — folding on a phone and then widening the window would
-       leave the switches hidden with nothing to bring them back. */
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    align-self: flex-start;
-    margin-bottom: 6px;
-    padding: 2px 6px;
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.6px;
+    justify-content: center;
+    align-self: center;
+    flex: 0 0 auto;
+    padding: 4px 6px;
     color: var(--muted);
     background: none;
     border-color: transparent;
+}
+
+.composer-options .config-caret {
+    display: inline-block;
+    transition: transform 0.15s;
+}
+
+.composer-options[aria-expanded='false'] .config-caret {
+    transform: rotate(-90deg);
+}
+
+/* Compact composer: one line — the input and Send. Everything else in the dock is
+   optional chrome, and the caret in the row brings it back. */
+#composer.composer-compact .composer-trust,
+#composer.composer-compact #apply-plan,
+#composer.composer-compact #steer,
+#composer.composer-compact #cancel,
+#composer.composer-compact .composer-input label,
+#composer.composer-compact #composer-hint {
+    display: none;
+}
+
+/* A running task still has to be stoppable from the compact row. */
+#composer.composer-compact.composer-busy #cancel {
+    display: inline-block;
+}
+
+#composer.composer-compact .composer-row {
+    flex-direction: row;
+    align-items: center;
+}
+
+#composer.composer-compact textarea {
+    min-height: 0;
+    height: 38px;
+    resize: none;
+}
+
+#composer.composer-compact .actions {
+    display: flex;
+    align-items: center;
+}
+
+#composer.composer-compact .actions button {
+    width: auto;
 }
 
 .composer-dock {

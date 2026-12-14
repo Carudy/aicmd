@@ -182,22 +182,25 @@ label {
 
 #app {
     display: grid;
-    grid-template-columns: 260px minmax(0, 1fr) 300px;
+    /* The two side columns are user-resizable: the grid reads these variables
+       instead of literals, so dragging a handle is one custom-property write. */
+    --sidebar-w: 260px;
+    --activity-w: 300px;
+    grid-template-columns: var(--sidebar-w) minmax(0, 1fr) var(--activity-w);
     grid-template-rows: minmax(0, 1fr);
     height: 100vh;
     height: 100dvh;
     overflow: hidden;
+    position: relative;
 }
 
-/* A folded column gives its width to the conversation. The transition is on the
-   track size so folding reads as the panel sliding away rather than the text
-   jumping to a new width. */
+/* A folded column gives its width to the conversation. */
 #app.sidebar-folded {
-    grid-template-columns: 0 minmax(0, 1fr) 300px;
+    grid-template-columns: 0 minmax(0, 1fr) var(--activity-w);
 }
 
 #app.activity-folded {
-    grid-template-columns: 260px minmax(0, 1fr) 0;
+    grid-template-columns: var(--sidebar-w) minmax(0, 1fr) 0;
 }
 
 #app.sidebar-folded.activity-folded {
@@ -209,6 +212,46 @@ label {
     visibility: hidden;
     padding: 0;
     border: 0;
+}
+
+/* A 6px grab strip on the inner edge of each column. It sits over the border
+   rather than in the content, and the strips are hidden below 1150px where the
+   panels are drawers with no column to resize. */
+.col-resize {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 6px;
+    z-index: 3;
+    cursor: col-resize;
+    touch-action: none;
+}
+
+#sidebar-resize {
+    left: calc(var(--sidebar-w) - 3px);
+}
+
+#activity-resize {
+    right: calc(var(--activity-w) - 3px);
+}
+
+#app.sidebar-folded #sidebar-resize,
+#app.activity-folded #activity-resize {
+    display: none;
+}
+
+.col-resize:hover,
+.col-resize.dragging,
+.col-resize:focus-visible {
+    background: var(--accent);
+    opacity: 0.35;
+    outline: none;
+}
+
+@media (max-width: 1150px) {
+    .col-resize {
+        display: none;
+    }
 }
 
 #app > main,
@@ -245,11 +288,11 @@ main > header h2 {
     margin: 0;
 }
 
-/* The two drawer buttons are for the narrow layouts, where the panels would
-   otherwise cover the conversation permanently. */
+/* The side panel buttons fold a column on a wide screen and open a drawer on a
+   narrow one, so they are visible at every width. */
 #toggle-sessions,
 #toggle-activity {
-    display: none;
+    display: inline-flex;
 }
 
 /* Icon controls sit on a text baseline: the glyph is the whole control, and its

@@ -2,6 +2,8 @@
 // ── Event wiring ────────────────────────────────────────────
 wireServiceEditor(serviceEditors.create);
 wireServiceEditor(serviceEditors.edit);
+bindColumnResize($('sidebar-resize'), 'sidebar');
+bindColumnResize($('activity-resize'), 'activity');
 $('login-form').onsubmit = async e => { e.preventDefault(); try { await api('login', {token:$('token').value}); $('token').value = ''; showApp(); const list = await sessions(true); await Promise.all([roles(), models(), loadReasoning(), info().catch(() => {})]); restoreSession(list); if (selected) connect(); } catch (err) { error(err); } };
 $('model-form').onsubmit = applyModel;
 $('reasoning-form').onsubmit = applyReasoning;

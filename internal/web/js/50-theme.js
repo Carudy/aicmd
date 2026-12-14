@@ -78,23 +78,109 @@ const phoneQuery = typeof matchMedia === 'function' ? matchMedia('(max-width: 80
 function phoneLayout() { return !!(phoneQuery && phoneQuery.matches); }
 function storedChoice(key) { try { const v = localStorage.getItem(key); return v === null ? null : v === '1'; } catch (_) { return null; } }
 
-const COMPOSER_KEY = 'pai.composer-collapsed';
-function composerCollapsed() { return !!$('composer-trust').hidden; }
-// The optional composer controls (trust switches and the two occasional replies)
-// fold at every width now, not only on a phone: on a wide screen they are still
-// three rows of chrome above every instruction, and a reader who rarely uses them
-// should be able to keep them folded. Send, Cancel, and the message box never fold.
-function applyComposerCollapsed(collapsed, remember = true) {
-  const hide = !!collapsed;
-  for (const id of ['composer-trust', 'apply-plan', 'steer']) {
-    const node = $(id);
-    if (node) node.hidden = hide;
+// ── Column widths ────────────────────────────────────────────────
+// Each side panel can be dragged to a width of its own. The grid reads two CSS
+// variables, so a drag is one custom-property write; the clamp keeps a stray
+// pointer from collapsing a panel to a sliver or swallowing the conversation.
+const SIDEBAR_W_KEY = 'pai.sidebarWidth';
+const ACTIVITY_W_KEY = 'pai.activityWidth';
+const COLUMN_LIMITS = { sidebar: [180, 520], activity: [220, 640] };
+const COLUMN_DEFAULTS = { sidebar: 260, activity: 300 };
+function clampColumnWidth(side, value) {
+  const [min, max] = COLUMN_LIMITS[side] || COLUMN_LIMITS.sidebar;
+  const n = Math.round(Number(value));
+  if (!Number.isFinite(n)) return null;
+  return Math.min(max, Math.max(min, n));
+}
+function storedColumnWidth(side) {
+  try {
+    const raw = localStorage.getItem(side === 'sidebar' ? SIDEBAR_W_KEY : ACTIVITY_W_KEY);
+    return raw === null ? null : clampColumnWidth(side, raw);
+  } catch (_) { return null; }
+}
+function setCssVar(node, name, value) {
+  if (!node || !node.style) return;
+  // The test double gives every element a plain object for style; a real element
+  // has setProperty. Writing either one keeps the helpers usable from a test.
+  if (typeof node.style.setProperty === 'function') node.style.setProperty(name, value);
+  else node.style[name] = value;
+}
+function applyColumnWidth(side, value, remember = true) {
+  const w = clampColumnWidth(side, value);
+  if (w === null) return null;
+  setCssVar($('app'), side === 'sidebar' ? '--sidebar-w' : '--activity-w', w + 'px');
+  if (remember) {
+    try { localStorage.setItem(side === 'sidebar' ? SIDEBAR_W_KEY : ACTIVITY_W_KEY, String(w)); } catch (_) {}
   }
-  $('composer-options').setAttribute('aria-expanded', String(!hide));
-  // The toggle that folds them lives in the phone layout; on a wide screen the
-  // fold is set from the settings card instead, so it is not standing chrome.
+  return w;
+}
+function applyStoredColumnWidths() {
+  for (const side of ['sidebar', 'activity']) {
+    const w = storedColumnWidth(side);
+    if (w !== null) applyColumnWidth(side, w, false);
+  }
+}
+// Where a drag starts from: the width the column is showing, which is the stored
+// one if there is one and the stylesheet's default otherwise.
+function currentColumnWidth(side) {
+  return storedColumnWidth(side) ?? COLUMN_DEFAULTS[side];
+}
+// The width a drag should produce for a pointer at x. Sidebar grows rightward from
+// the left edge; the activity column grows leftward from the right edge, so the
+// same pointer position means different widths.
+function columnWidthForPointer(side, clientX, viewportWidth) {
+  return side === 'sidebar' ? clientX : viewportWidth - clientX;
+}
+// Bind a handle to the keyboard (Arrow keys move it by 16px) and pointer events.
+// The handlers are plain properties rather than addEventListener: the test double
+// has no event listener registry, and a handle with no listeners would still be
+// operable by keyboard.
+function bindColumnResize(handle, side) {
+  if (!handle) return;
+  const viewport = () => (globalThis.innerWidth || document.documentElement?.clientWidth || 1280);
+  const apply = x => applyColumnWidth(side, columnWidthForPointer(side, x, viewport()));
+  handle.onpointerdown = event => {
+    event.preventDefault();
+    handle.classList.toggle('dragging', true);
+    if (typeof handle.setPointerCapture === 'function' && event.pointerId !== undefined) {
+      try { handle.setPointerCapture(event.pointerId); } catch (_) {}
+    }
+    const move = e => apply(e.clientX);
+    const up = () => {
+      handle.classList.toggle('dragging', false);
+      globalThis.removeEventListener('pointermove', move);
+      globalThis.removeEventListener('pointerup', up);
+    };
+    globalThis.addEventListener('pointermove', move);
+    globalThis.addEventListener('pointerup', up);
+  };
+  handle.onkeydown = event => {
+    const step = event.shiftKey ? 48 : 16;
+    const current = currentColumnWidth(side);
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      const delta = event.key === 'ArrowLeft' ? -step : step;
+      // The activity column is measured from the right edge, so moving its handle
+      // left widens it — the same arrow means the opposite there.
+      applyColumnWidth(side, side === 'sidebar' ? current + delta : current - delta);
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      applyColumnWidth(side, COLUMN_DEFAULTS[side]);
+    }
+  };
+}
+
+const COMPOSER_KEY = 'pai.composer-collapsed';
+function composerCollapsed() { return $('composer').classList.contains('composer-compact'); }
+// Compact is one line: the input and Send, with the caret in the row to bring the
+// rest back. A class carries the state so the CSS owns which controls are optional;
+// a hidden attribute per control had to be kept in step with the stylesheet.
+function applyComposerCollapsed(collapsed, remember = true) {
+  const compact = !!collapsed;
+  $('composer').classList.toggle('composer-compact', compact);
+  $('composer-options').setAttribute('aria-expanded', String(!compact));
   if (!remember) return;
-  try { localStorage.setItem(COMPOSER_KEY, collapsed ? '1' : '0'); } catch (_) {}
+  try { localStorage.setItem(COMPOSER_KEY, compact ? '1' : '0'); } catch (_) {}
 }
 // applyLayoutDefaults is the boot case: honour a stored composer choice, else
 // fold the optional composer controls on a phone. The settings card always starts
@@ -109,6 +195,7 @@ function applyLayoutDefaults() {
   if (!phone) {
     applySidebarHidden(storedChoice(SIDEBAR_HIDDEN_KEY) === true);
     applyActivityHidden(storedChoice(ACTIVITY_HIDDEN_KEY) === true);
+    applyStoredColumnWidths();
   }
 }
 // The scrim exists only to close a drawer on a touch screen: it is shown by the
@@ -126,7 +213,6 @@ function drawerOpen() { return $('app').classList.contains('sessions-open') || $
 // who does not never notices the feature exists.
 const SIDEBAR_HIDDEN_KEY = 'pai.sidebarHidden';
 const ACTIVITY_HIDDEN_KEY = 'pai.activityHidden';
-function storedChoice(key) { try { const v = localStorage.getItem(key); return v === null ? null : v === '1'; } catch (_) { return null; } }
 function sidebarHidden() { return $('app').classList.contains('sidebar-folded'); }
 function activityHidden() { return $('app').classList.contains('activity-folded'); }
 function applySidebarHidden(hidden) {
@@ -194,15 +280,13 @@ async function api(path, body) {
 async function info() {
   const data = await api('info');
   const identity = typeof data.identity === 'string' ? data.identity.trim() : '';
-  const label = $('identity');
-  label.textContent = identity;
-  label.hidden = !identity;
   // The version comes from the binary on every load, so an upgraded serve shows
-  // the new one without the page having to guess or cache it.
+  // the new one without the page having to guess or cache it. Both facts share one
+  // line: the sidebar's height is conversation height.
   const version = typeof data.version === 'string' ? data.version.trim() : '';
-  const stamp = $('version');
-  stamp.textContent = version;
-  stamp.hidden = !version;
+  const label = $('identity');
+  label.textContent = [identity, version].filter(Boolean).join(' · ');
+  label.hidden = !identity && !version;
 }
 function query(endpoint, offset, limit = 100) { return endpoint + '?name=' + encodeURIComponent(selected) + '&offset=' + offset + '&limit=' + limit; }
 // One service row's second line, shared by the first paint and a live refresh so

@@ -847,24 +847,29 @@ assert.equal(sidebar.get('groups-body').hidden, false, 'a remembered tab is rest
 const phone = browser({phone: true});
 assert.equal(phone.run('phoneLayout()'), true, 'the harness reports the phone breakpoint');
 phone.run('applyLayoutDefaults()');
-assert.equal(phone.get('composer-trust').hidden, true, 'a phone starts with the composer options folded');
-assert.equal(phone.get('apply-plan').hidden, true, 'the occasional replies fold with them');
+assert.equal(phone.run('composerCollapsed()'), true, 'a phone starts with the composer compact');
+assert.equal(phone.run("$('composer').classes.has('composer-compact')"), true, 'compact is a class the stylesheet owns, not per-control hidden flags');
 assert.equal(phone.run('configOpen()'), false, 'and the settings card starts closed');
-assert.equal(phone.get('composer-options').attributes['aria-expanded'], 'false', 'the toggle reports the folded state');
-// Send and Cancel must never fold away: they are the only way to act.
+assert.equal(phone.get('composer-options').attributes['aria-expanded'], 'false', 'the toggle reports the compact state');
+// Send must never fold away: it is the only way to act. Cancel folds with the rest
+// while idle, and comes back while a run is in flight.
 assert.notEqual(phone.get('send').hidden, true, 'send stays reachable');
-assert.notEqual(phone.get('cancel').hidden, true, 'cancel stays reachable');
 phone.run('applyComposerCollapsed(!composerCollapsed())');
-assert.equal(phone.get('composer-trust').hidden, false, 'the toggle reopens the options');
+assert.equal(phone.run('composerCollapsed()'), false, 'the toggle expands the composer');
 assert.equal(phone.run("localStorage.getItem('pai.composer-collapsed')"), '0', 'an explicit choice is remembered');
 const wide = browser();
 assert.equal(wide.run('phoneLayout()'), false);
-assert.equal(wide.get('composer-trust').hidden, false, 'a wide screen keeps the composer open');
+assert.equal(wide.run('composerCollapsed()'), false, 'a wide screen keeps the composer open');
 wide.run('applyComposerCollapsed(true)');
-assert.equal(wide.get('composer-trust').hidden, true, 'and can fold the optional controls too');
+assert.equal(wide.run('composerCollapsed()'), true, 'and can fold the optional controls too');
 assert.equal(wide.run("localStorage.getItem('pai.composer-collapsed')"), '1', 'the fold is remembered');
 wide.run('applyComposerCollapsed(false)');
 assert.equal(wide.get('send').hidden, false, 'send never folds at either width');
+// While a run is in flight the compact row keeps a way to stop it.
+wide.run("sessionBusy = true; applyComposerCollapsed(true); controls()");
+assert.equal(wide.run("$('composer').classes.has('composer-busy')"), true, 'a busy run marks the composer so its stop button stays');
+wide.run("sessionBusy = false; applyComposerCollapsed(false); controls()");
+assert.equal(wide.run("$('composer').classes.has('composer-busy')"), false, 'and the mark clears when the run ends');
 assert.equal(wide.run('configOpen()'), false, 'the settings card is closed until asked for, at every width');
 
 // On a wide screen the same header buttons fold the side columns, so the
@@ -888,6 +893,32 @@ assert.equal(restored.run('sidebarHidden()'), true, 'a remembered fold is restor
 const phoneFold = browser({phone: true});
 phoneFold.run("localStorage.setItem('pai.sidebarHidden','1'); applyLayoutDefaults()");
 assert.equal(phoneFold.run('sidebarHidden()'), false, 'a phone uses the drawer, not a fold');
+
+// Both side columns are draggable: the grid reads two CSS variables, so a drag is
+// one custom-property write, and a handle has a keyboard path for the same change.
+const resize = browser();
+assert.equal(resize.run("clampColumnWidth('sidebar', 10)"), 180, 'a sidebar cannot be dragged to nothing');
+assert.equal(resize.run("clampColumnWidth('sidebar', 9999)"), 520, 'nor swallow the conversation');
+assert.equal(resize.run("clampColumnWidth('activity', 10)"), 220);
+assert.equal(resize.run("clampColumnWidth('sidebar', 'nonsense')"), null, 'a non-number leaves the layout alone');
+assert.equal(resize.run("columnWidthForPointer('sidebar', 340, 1400)"), 340, 'the sidebar width is the pointer from the left edge');
+assert.equal(resize.run("columnWidthForPointer('activity', 1100, 1400)"), 300, 'the activity width is the pointer from the right edge');
+assert.equal(resize.run("applyColumnWidth('sidebar', 340)"), 340);
+assert.equal(resize.run("$('app').style['--sidebar-w']"), '340px', 'the grid variable carries the width');
+assert.equal(resize.run("localStorage.getItem('pai.sidebarWidth')"), '340', 'the width is remembered');
+resize.run("localStorage.setItem('pai.activityWidth','420'); applyLayoutDefaults()");
+assert.equal(resize.run("$('app').style['--activity-w']"), '420px', 'a remembered width is restored on boot');
+// Arrow keys move the same handles: for the sidebar, right widens; for the activity
+// column, which grows leftward, left widens. The width the key starts from is the
+// stored one, so each case sets its starting width first.
+resize.run("applyColumnWidth('sidebar', 300); bindColumnResize($('sidebar-resize'), 'sidebar')");
+resize.run("$('sidebar-resize').onkeydown({key:'ArrowRight', preventDefault(){}})");
+assert.equal(resize.run("storedColumnWidth('sidebar')"), 316, 'ArrowRight widens the sidebar by 16px');
+resize.run("applyColumnWidth('activity', 300); bindColumnResize($('activity-resize'), 'activity')");
+resize.run("$('activity-resize').onkeydown({key:'ArrowLeft', preventDefault(){}})");
+assert.equal(resize.run("storedColumnWidth('activity')"), 316, 'ArrowLeft widens the activity column, since it grows from the right');
+resize.run("$('activity-resize').onkeydown({key:'Home', preventDefault(){}})");
+assert.equal(resize.run("storedColumnWidth('activity')"), 300, 'Home restores the default width');
 // A drawer over the conversation has two ways out: the scrim (touch) and Escape
 // (keyboard). Both leave the header button reporting the truth.
 const drawer = browser({phone: true});
@@ -1716,15 +1747,14 @@ async function verifyIdentity() {
   const p = browser();
   p.run("api = async () => ({identity:'dev@pai-host', version:'v0.9.8'}); info()");
   await p.run('info()');
-  assert.equal(p.get('identity').textContent, 'dev@pai-host', 'the sidebar names the serving host');
+  assert.equal(p.get('identity').textContent, 'dev@pai-host · v0.9.8', 'one line names the host and the build');
   assert.equal(p.get('identity').hidden, false);
-  // The version is the answering build, so an upgraded serve shows the new one.
-  assert.equal(p.get('version').textContent, 'v0.9.8', 'the sidebar names the build');
-  assert.equal(p.get('version').hidden, false);
   p.run("api = async () => ({identity:''}); info()");
   await p.run('info()');
-  assert.equal(p.get('identity').hidden, true, 'an empty identity keeps the line hidden');
-  assert.equal(p.get('version').hidden, true, 'a missing version keeps the line hidden');
+  assert.equal(p.get('identity').hidden, true, 'with neither host nor version the line stays hidden');
+  p.run("api = async () => ({identity:'dev@pai-host'}); info()");
+  await p.run('info()');
+  assert.equal(p.get('identity').textContent, 'dev@pai-host', 'a missing version leaves no dangling separator');
 }
 
 Promise.all([verifyWorkingDir(), verifySendFailure(), verifySendReconcile(), verifyStreamBackoff(), verifyAPITimeout(), verifyHistory(), verifyMetadata(), verifyCreate(), verifyModels(), verifyRewind(), verifyRole(), verifySessionList(), verifyDeleteOpen(), verifyModelOptions(), verifyComposer(), verifyJumpButtons(), verifyAuthGate(), verifyContext(), verifyDiagnostics(), verifySessionURL(), verifySessionLoading(), verifyTokenEstimate(), verifyCompressNow(), verifyIdentity(), verifyServiceMode(), verifyGroupPanel(), verifyGroupWrites(), verifyMailCard(), verifySessionStateRefresh(), verifyGroupActivityWindow()]).then(() => console.log('web UI tests passed')).catch(e => { console.error(e); process.exitCode = 1; });
