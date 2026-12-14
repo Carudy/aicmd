@@ -3,18 +3,7 @@
 // A group is a read-only inspector, not a session: it covers the conversation
 // while it is open and changes no URL state, so a reload returns to the selected
 // session. Its state lives with the other module state at the top of the file.
-const GROUPS_COLLAPSED_KEY = 'pai.groupsCollapsed';
-
-function groupsCollapsed() { return !!$('groups-body').hidden; }
-function storedGroupsCollapsed() { try { return localStorage.getItem(GROUPS_COLLAPSED_KEY) === '1'; } catch (_) { return false; } }
-function applyGroupsCollapsed(collapsed) {
-  $('groups-body').hidden = collapsed;
-  const toggle = $('toggle-groups-list');
-  if (!toggle) return;
-  toggle.setAttribute('aria-expanded', String(!collapsed));
-  toggle.setAttribute('aria-label', collapsed ? 'Expand group list' : 'Collapse group list');
-  try { localStorage.setItem(GROUPS_COLLAPSED_KEY, collapsed ? '1' : '0'); } catch (_) {}
-}
+// The list itself shares the sidebar's tab row with sessions.
 
 // The sidebar list is the directory: name and roster size. The detail view is
 // loaded on demand, so the list stays one request.

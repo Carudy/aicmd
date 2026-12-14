@@ -37,21 +37,35 @@ function applyConfigOpen(open) {
   const dialog = $('config-panel');
   const toggle = $('toggle-config');
   const want = !!open;
+  // Closing the card closes whatever view it was showing, so the next open starts
+  // at the settings rather than wherever the last visit ended.
+  if (!want) showConfigEdit(false);
   if (want && dialog.showModal) { if (dialog.open !== true) dialog.showModal(); }
   else if (!want && dialog.close) { if (dialog.open === true) dialog.close(); }
   toggle.setAttribute('aria-expanded', String(want));
 }
-// The session list collapses on demand, for the same reason and with the same
-// browser-local memory: the sidebar may grow more sections later.
-function sessionsCollapsed() { return !!$('sessions-body').hidden; }
-function applySessionsCollapsed(collapsed) {
-  $('sessions-body').hidden = collapsed;
-  const toggle = $('toggle-sessions-list');
-  toggle.setAttribute('aria-expanded', String(!collapsed));
-  toggle.setAttribute('aria-label', collapsed ? 'Expand session list' : 'Collapse session list');
-  try { localStorage.setItem(SESSIONS_COLLAPSED_KEY, collapsed ? '1' : '0'); } catch (_) {}
+// The sidebar shows one directory at a time. Two stacked lists meant a long list
+// pushed the other off the bottom, so a tab row decides which is visible; the
+// choice is remembered, like the theme and the collapsed composer.
+const SIDEBAR_TAB_KEY = 'pai.sidebarTab';
+function sidebarTab() { return $('groups-body').hidden ? 'sessions' : 'groups'; }
+function storedSidebarTab() {
+  try { return localStorage.getItem(SIDEBAR_TAB_KEY) === 'groups' ? 'groups' : 'sessions'; } catch (_) { return 'sessions'; }
 }
-function storedSessionsCollapsed() { try { return localStorage.getItem(SESSIONS_COLLAPSED_KEY) === '1'; } catch (_) { return false; } }
+function applySidebarTab(tab) {
+  const groups = tab === 'groups';
+  $('sessions-body').hidden = groups;
+  $('groups-body').hidden = !groups;
+  for (const [name, active] of [['sessions', !groups], ['groups', groups]]) {
+    const control = $('tab-' + name);
+    if (!control) continue;
+    control.setAttribute('aria-selected', String(active));
+    control.classList.toggle('selected', active);
+  }
+  // Creating a group belongs to the group list, so the button follows the tab.
+  $('open-group-create').hidden = !groups;
+  try { localStorage.setItem(SIDEBAR_TAB_KEY, groups ? 'groups' : 'sessions'); } catch (_) {}
+}
 // A phone has too little height to spend on chrome. Two blocks fold there and only
 // there: the session settings grid and the composer's trust switches plus the two
 // occasional replies. Send and Cancel stay reachable at every width.

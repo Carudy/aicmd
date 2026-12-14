@@ -292,11 +292,20 @@ function openServiceEdit() {
   paintServiceEditor(editor);
   $('service-approve-edit').checked = false;
   $('edit-title').textContent = 'Edit manifest';
-  $('edit-panel').hidden = false;
+  showConfigEdit(true);
   const goal = serviceEditorEl(editor, 'goal');
   if (goal) goal.focus();
 }
-function closeServiceEdit() { $('edit-panel').hidden = true; }
+// The editor replaces the settings body inside the same card. It is not a second
+// dialog: a modal <dialog> paints in the platform's top layer, so an overlay opened
+// from it landed behind it, and two stacked boxes for one decision is what made
+// the flow awkward in the first place.
+function showConfigEdit(editing) {
+  $('config-body').hidden = editing;
+  $('edit-panel').hidden = !editing;
+  if (editing && !configOpen()) applyConfigOpen(true);
+}
+function closeServiceEdit() { showConfigEdit(false); }
 
 // A chat session has no service view, so nothing in the panel can be edited. This
 // opens the same editor with an empty draft, pre-filled from what the session
@@ -315,7 +324,7 @@ function openSchedulePromotion() {
   paintServiceEditor(editor);
   $('service-approve-edit').checked = false;
   $('edit-title').textContent = 'Give this session a schedule';
-  $('edit-panel').hidden = false;
+  showConfigEdit(true);
   const goal = serviceEditorEl(editor, 'goal');
   if (goal) goal.focus();
 }

@@ -76,5 +76,4 @@ let savedRole = '', roleDirty = false;
 let savedCwd = '', cwdDirty = false, cwdApplying = false;
 const THEME_KEY = 'pai.theme';
 
-const SESSIONS_COLLAPSED_KEY = 'pai.sessions-collapsed';
 const REASONING_POS_KEY = 'pai.reasoning-position';

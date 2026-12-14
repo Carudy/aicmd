@@ -61,49 +61,27 @@
                 <button id="open-create" class="primary new-session" type="button">+ New session</button>
                 <hr class="response-divider">
                 <div id="sidebar-lists">
-                    <div class="panel-head">
-                        <h2 id="sessions-heading">Sessions</h2>
-                        <button
-                            id="toggle-sessions-list"
-                            class="panel-toggle"
-                            type="button"
-                            aria-expanded="true"
-                            aria-controls="sessions-body"
-                            aria-label="Collapse session list"
-                            title="Collapse or expand the session list"
-                        >
-                            <span class="chevron" aria-hidden="true">▾</span></button
-                        >
-                    </div>
-                    <div id="sessions-body">
-                        <p id="sessions-status" role="status">Loading sessions…</p>
-                        <nav id="sessions" aria-label="Sessions"></nav>
-                        <button id="more-sessions" hidden>More sessions</button>
-                    </div>
-                    <hr class="response-divider" />
-                    <div class="panel-head">
-                        <h2 id="groups-heading">Groups</h2>
+                    <!-- One list at a time: a tab row decides which, so the two
+                         directories sit side by side instead of one pushing the
+                         other off the bottom of a tall sidebar. -->
+                    <div id="sidebar-tabs" class="session-tabs" role="tablist" aria-label="Session directory">
+                        <button id="tab-sessions" type="button" role="tab" aria-selected="true" aria-controls="sessions-body">Sessions</button
+                        ><button id="tab-groups" type="button" role="tab" aria-selected="false" aria-controls="groups-body">Groups</button>
                         <button
                             id="open-group-create"
                             class="panel-add"
                             type="button"
                             aria-label="Create a group"
-                            title="Create a group from resident services"
-                        >
-                            ＋</button
-                        ><button
-                            id="toggle-groups-list"
-                            class="panel-toggle"
-                            type="button"
-                            aria-expanded="true"
-                            aria-controls="groups-body"
-                            aria-label="Collapse group list"
-                            title="Collapse or expand the group list"
-                        >
-                            <span class="chevron" aria-hidden="true">▾</span></button
-                        >
+                            title="Create a group from resident sessions"
+                            hidden
+                        >＋</button>
                     </div>
-                    <div id="groups-body">
+                    <div id="sessions-body" class="sidebar-tab-body" role="tabpanel" aria-labelledby="tab-sessions">
+                        <p id="sessions-status" role="status">Loading sessions…</p>
+                        <nav id="sessions" aria-label="Sessions"></nav>
+                        <button id="more-sessions" hidden>More sessions</button>
+                    </div>
+                    <div id="groups-body" class="sidebar-tab-body" role="tabpanel" aria-labelledby="tab-groups" hidden>
                         <p id="groups-status" role="status">Loading groups…</p>
                         <nav id="groups" aria-label="Groups"></nav>
                     </div>
@@ -215,6 +193,51 @@
                                 </form>
                             </div>
                         </div>
+                        <!-- The manifest editor is a second VIEW of this card, not a
+                             second dialog: a modal dialog paints in the platform's top
+                             layer, so an overlay opened from it landed behind it. -->
+                        <section id="edit-panel" class="config-edit" hidden>
+                            <div class="edit-head">
+                                <h3 id="edit-title">Edit manifest</h3>
+                                <button id="close-edit" type="button" title="Back to settings" aria-label="Back to settings">✕</button>
+                            </div>
+                            <form id="edit-service" class="create-form">
+                                <p class="muted" id="edit-service-note">Editing is only allowed while the service is stopped; the session history is kept.</p>
+                                <div id="edit-service-tabs" class="session-tabs" role="tablist" aria-label="Manifest editor">
+                                    <button id="edit-service-tab-form" type="button" role="tab" aria-selected="true">Form</button
+                                    ><button id="edit-service-tab-toml" type="button" role="tab" aria-selected="false">TOML</button>
+                                </div>
+                                <div id="edit-service-form-panel" class="service-form">
+                                    <label for="edit-service-goal">Goal</label>
+                                    <textarea id="edit-service-goal" rows="3" placeholder="What should this service do?" required></textarea>
+                                    <div class="manifest-grid">
+                                        <label for="edit-service-role">Role
+                                            <select id="edit-service-role"></select>
+                                        </label>
+                                        <label for="edit-service-workspace">Workspace
+                                            <input id="edit-service-workspace" placeholder="/path/to/project" autocomplete="off" required />
+                                        </label>
+                                    </div>
+                                    <div class="watcher-form-head">
+                                        <span>Watchers</span>
+                                        <button id="edit-service-add-watcher" type="button">+ Add watcher</button>
+                                    </div>
+                                    <div id="edit-service-watchers" class="watcher-cards"></div>
+                                </div>
+                                <div id="edit-service-toml-panel" hidden>
+                                    <label for="service-manifest-edit">Manifest (TOML)</label>
+                                    <textarea id="service-manifest-edit" rows="14" spellcheck="false"></textarea>
+                                </div>
+                                <label class="check" for="service-approve-edit">
+                                    <input id="service-approve-edit" type="checkbox" />
+                                    Pre-approve command watchers (otherwise the first run asks for confirmation)
+                                </label>
+                                <div class="edit-actions">
+                                    <button id="service-save" class="primary" type="submit">Save manifest</button>
+                                    <button id="cancel-edit" type="button">Cancel</button>
+                                </div>
+                            </form>
+                        </section>
                     </dialog>
                 </header>
                 <div class="conversation-wrapper">
@@ -452,50 +475,6 @@
                  closes that drawer when tapped. Presentation only: the drawer buttons
                  and Escape are the accessible paths, this is the thumb-sized one. -->
             <div id="scrim" aria-hidden="true"></div>
-        </div>
-        <div id="edit-panel" class="panel-overlay" hidden>
-            <div class="panel-card" role="dialog" aria-modal="true" aria-labelledby="edit-title">
-                <header>
-                    <h2 id="edit-title">Edit manifest</h2>
-                    <button id="close-edit" type="button" title="Close" aria-label="Close">✕</button>
-                </header>
-                <form id="edit-service" class="create-form">
-                    <p class="muted" id="edit-service-note">Editing is only allowed while the service is stopped; the session history is kept.</p>
-                    <div id="edit-service-tabs" class="session-tabs" role="tablist" aria-label="Manifest editor">
-                        <button id="edit-service-tab-form" type="button" role="tab" aria-selected="true">Form</button
-                        ><button id="edit-service-tab-toml" type="button" role="tab" aria-selected="false">TOML</button>
-                    </div>
-                    <div id="edit-service-form-panel" class="service-form">
-                        <label for="edit-service-goal">Goal</label>
-                        <textarea id="edit-service-goal" rows="3" placeholder="What should this service do?" required></textarea>
-                        <div class="manifest-grid">
-                            <label for="edit-service-role">Role
-                                <select id="edit-service-role"></select>
-                            </label>
-                            <label for="edit-service-workspace">Workspace
-                                <input id="edit-service-workspace" placeholder="/path/to/project" autocomplete="off" required />
-                            </label>
-                        </div>
-                        <div class="watcher-form-head">
-                            <span>Watchers</span>
-                            <button id="edit-service-add-watcher" type="button">+ Add watcher</button>
-                        </div>
-                        <div id="edit-service-watchers" class="watcher-cards"></div>
-                    </div>
-                    <div id="edit-service-toml-panel" hidden>
-                        <label for="service-manifest-edit">Manifest (TOML)</label>
-                        <textarea id="service-manifest-edit" rows="18" spellcheck="false"></textarea>
-                    </div>
-                    <label class="check" for="service-approve-edit">
-                        <input id="service-approve-edit" type="checkbox" />
-                        Pre-approve command watchers (otherwise the first run asks for confirmation)
-                    </label>
-                    <div class="edit-actions">
-                        <button id="service-save" class="primary" type="submit">Save manifest</button>
-                        <button id="cancel-edit" type="button">Cancel</button>
-                    </div>
-                </form>
-            </div>
         </div>
         <div id="create-panel" class="panel-overlay" hidden>
             <div class="panel-card" role="dialog" aria-modal="true" aria-labelledby="create-title">

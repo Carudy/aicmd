@@ -820,21 +820,24 @@ const boot = browser({phone: true});
 boot.run('applyLayoutDefaults()');
 assert.equal(boot.run('configOpen()'), false, 'a phone boot does not leave the settings card open');
 
-// The session list collapses the same way, so the sidebar can grow more sections
-// later without crowding the conversation.
+// The sidebar shows one directory at a time, and the tab is remembered: a reader
+// who works from the group list should not be put back on sessions by a reload.
 const sidebar = browser();
-assert.equal(sidebar.get('sessions-body').hidden, false, 'the session list starts open');
+assert.equal(sidebar.get('sessions-body').hidden, false, 'sessions is the default tab');
 assert.equal(sidebar.get('identity').hidden, true, 'the identity line starts hidden');
-sidebar.run('applySessionsCollapsed(!sessionsCollapsed())');
-assert.equal(sidebar.get('sessions-body').hidden, true, 'collapsing hides the list');
-assert.equal(sidebar.get('toggle-sessions-list').attributes['aria-expanded'], 'false', 'and the toggle reports it');
-assert.equal(sidebar.get('toggle-sessions-list').attributes['aria-label'], 'Expand session list');
-assert.equal(sidebar.run("localStorage.getItem('pai.sessions-collapsed')"), '1', 'the choice is remembered');
-sidebar.run('applySessionsCollapsed(!sessionsCollapsed())');
-assert.equal(sidebar.get('sessions-body').hidden, false, 'and the toggle reopens it');
-assert.equal(sidebar.get('toggle-sessions-list').attributes['aria-expanded'], 'true');
-sidebar.run("localStorage.setItem('pai.sessions-collapsed','1'); applySessionsCollapsed(storedSessionsCollapsed())");
-assert.equal(sidebar.get('sessions-body').hidden, true, 'a remembered collapse is restored on boot');
+assert.equal(sidebar.get('tab-sessions').attributes['aria-selected'], 'true');
+assert.equal(sidebar.get('groups-body').hidden, true, 'groups starts hidden');
+sidebar.run("applySidebarTab('groups')");
+assert.equal(sidebar.get('sessions-body').hidden, true, 'switching hides the session list');
+assert.equal(sidebar.get('groups-body').hidden, false, 'and shows the group list');
+assert.equal(sidebar.get('tab-groups').attributes['aria-selected'], 'true');
+assert.equal(sidebar.get('tab-sessions').attributes['aria-selected'], 'false');
+assert.equal(sidebar.get('open-group-create').hidden, false, 'creating a group belongs to the group tab');
+assert.equal(sidebar.run("localStorage.getItem('pai.sidebarTab')"), 'groups', 'the choice is remembered');
+sidebar.run("applySidebarTab('sessions')");
+assert.equal(sidebar.get('open-group-create').hidden, true, 'and the create button leaves with it');
+sidebar.run("localStorage.setItem('pai.sidebarTab','groups'); applySidebarTab(storedSidebarTab())");
+assert.equal(sidebar.get('groups-body').hidden, false, 'a remembered tab is restored on boot');
 
 // A phone has no height to spare, so the composer's trust switches and the two
 // occasional replies start folded and the settings grid starts collapsed. A wide
@@ -1709,7 +1712,7 @@ async function verifyServiceMode() {
   assert.equal(p.run("routeFromURL().name === undefined"), true, 'the old service dashboard is still a dashboard, not a session path');
   p.run("location.pathname='/session/one'");
   assert.equal(p.run('routeFromURL().name'), 'one', 'a session path names the session');
-  assert.match(fs.readFileSync(__dirname + '/index.html', 'utf8'), /<h2 id="sessions-heading">Sessions<\/h2>/, 'the list heading is fixed in the markup');
+  assert.match(fs.readFileSync(__dirname + '/index.html', 'utf8'), /<button id="tab-sessions"[^>]*role="tab"/, 'the sidebar tab is fixed in the markup');
 
   // The open session's own kind decides what belongs to it. A history refresh for
   // a chat session records that kind and must not reveal a service bar, however

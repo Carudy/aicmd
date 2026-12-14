@@ -85,7 +85,7 @@ function notify(message) {
 }
 function error(e) { notify(e.message || String(e)); }
 function toast(message) { notify(message); }
-function showApp() { $('login').hidden = true; $('app').hidden = false; connectDiagnostics(); applyGroupsCollapsed(storedGroupsCollapsed()); loadGroups().catch(() => {}); }
+function showApp() { $('login').hidden = true; $('app').hidden = false; connectDiagnostics(); applySidebarTab(storedSidebarTab()); loadGroups().catch(() => {}); }
 function loginNeeded() { $('login').hidden = false; $('app').hidden = true; disconnect(); disconnectDiagnostics(); }
 // The workspace shell starts hidden (see index.html), so a signed-out load never
 // flashes it before the first request is answered. A 401 needs the login form; any

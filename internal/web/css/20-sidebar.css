@@ -11,17 +11,62 @@
     background: var(--panel);
 }
 
-/* Both lists live in one column, each heading pinned above its own bounded
-   scroll region: a handful of sessions sits one after another instead of the
-   list stretching, and many of them scroll without moving Groups out of reach. */
+/* One list at a time behind a tab row. The two directories are peers, so they
+   share the sidebar's height instead of one pushing the other down; the tab row
+   keeps both reachable and the active body is tinted a shade off the sidebar so
+   the list reads as a surface, not as loose text. */
 #sidebar-lists {
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
-    gap: 20px;
+    gap: 8px;
     min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
+}
+
+#sidebar-tabs {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex: 0 0 auto;
+}
+
+#sidebar-tabs button[role='tab'] {
+    flex: 1 1 auto;
+    padding: 5px 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    background: none;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    cursor: pointer;
+}
+
+#sidebar-tabs button[role='tab'][aria-selected='true'] {
+    color: var(--ink);
+    background: var(--soft);
+    border-color: var(--border);
+}
+
+#sidebar-tabs .panel-add {
+    flex: 0 0 auto;
+}
+
+.sidebar-tab-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+    /* The list is a surface: a shade off the sidebar keeps a long name from
+       bleeding into the panel border. */
+    padding: 6px;
+    border-radius: 10px;
+    background: var(--soft);
+}
+
+.sidebar-tab-body[hidden] {
+    display: none;
 }
 
 .brand h1 {
@@ -189,7 +234,10 @@ header p {
     transform: rotate(-90deg);
 }
 
-#sessions-body {
+/* Inside a tab body the two bodies are the siblings that toggle, so their own
+   hidden rule is enough; the older per-section bodies no longer stack. */
+#sessions-body,
+#groups-body {
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -200,22 +248,13 @@ header p {
     display: none;
 }
 
-/* The list itself is the scroll region, not the whole sidebar: with many
-   sessions, an unbounded list pushed the Groups heading past the bottom of the
-   screen, so the two panels could not both be reached without scrolling the
-   panel heads too. Bounding the list keeps each section's heading in place and
-   lets a long list scroll inside its own box. */
+/* Inside its tab body the list fills the remaining height and scrolls there, so
+   the panel heads and the tab row never leave the screen. */
 #sessions {
-    max-height: 42vh;
+    flex: 1 1 auto;
+    min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-}
-
-#groups-body {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    min-height: 0;
 }
 
 #groups-body[hidden] {
@@ -223,7 +262,8 @@ header p {
 }
 
 #groups {
-    max-height: 30vh;
+    flex: 1 1 auto;
+    min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
 }
