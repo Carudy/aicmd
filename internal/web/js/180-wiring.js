@@ -76,11 +76,15 @@ $('conversation').onscroll = onConversationScroll;
 $('message').oninput = controls;
 $('message').onkeydown = composerKey;
 $('toggle-sessions').onclick = () => {
+  // A wide screen has no drawer: the same button folds the column instead, which
+  // is the read-that-one-line case without dragging a panel across the page.
+  if (!phoneLayout()) { applySidebarHidden(!sidebarHidden()); return; }
   const open = $('app').classList.toggle('sessions-open');
   $('toggle-sessions').setAttribute('aria-expanded', String(open));
   if (open) { $('app').classList.remove('activity-open'); $('toggle-activity').setAttribute('aria-expanded', 'false'); }
 };
 $('toggle-activity').onclick = () => {
+  if (!phoneLayout()) { applyActivityHidden(!activityHidden()); return; }
   const open = $('app').classList.toggle('activity-open');
   $('toggle-activity').setAttribute('aria-expanded', String(open));
   if (open) { $('app').classList.remove('sessions-open'); $('toggle-sessions').setAttribute('aria-expanded', 'false'); }

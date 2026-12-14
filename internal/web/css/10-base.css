@@ -189,6 +189,28 @@ label {
     overflow: hidden;
 }
 
+/* A folded column gives its width to the conversation. The transition is on the
+   track size so folding reads as the panel sliding away rather than the text
+   jumping to a new width. */
+#app.sidebar-folded {
+    grid-template-columns: 0 minmax(0, 1fr) 300px;
+}
+
+#app.activity-folded {
+    grid-template-columns: 260px minmax(0, 1fr) 0;
+}
+
+#app.sidebar-folded.activity-folded {
+    grid-template-columns: 0 minmax(0, 1fr) 0;
+}
+
+#app.sidebar-folded > #sidebar,
+#app.activity-folded > #activity {
+    visibility: hidden;
+    padding: 0;
+    border: 0;
+}
+
 #app > main,
 #app > aside {
     overflow: hidden;

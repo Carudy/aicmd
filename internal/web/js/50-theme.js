@@ -98,6 +98,12 @@ function applyLayoutDefaults() {
   const storedComposer = storedChoice(COMPOSER_KEY);
   applyComposerCollapsed(storedComposer === null ? phone : storedComposer, storedComposer !== null);
   applyConfigOpen(false);
+  // Wide-screen folds are remembered; a phone uses drawers, so folding there
+  // would hide a panel the drawer button already controls.
+  if (!phone) {
+    applySidebarHidden(storedChoice(SIDEBAR_HIDDEN_KEY) === true);
+    applyActivityHidden(storedChoice(ACTIVITY_HIDDEN_KEY) === true);
+  }
 }
 // The scrim exists only to close a drawer on a touch screen: it is shown by the
 // same media query as the drawer, and a tap is the affordance the drawer buttons
@@ -108,6 +114,25 @@ function closeDrawers() {
   $('toggle-activity').setAttribute('aria-expanded', 'false');
 }
 function drawerOpen() { return $('app').classList.contains('sessions-open') || $('app').classList.contains('activity-open'); }
+// On a wide screen the side panels are columns, not drawers, so the same buttons
+// fold them away to give the conversation their width. The choice is remembered
+// per panel: a reader who wants the full width keeps it across reloads, and one
+// who does not never notices the feature exists.
+const SIDEBAR_HIDDEN_KEY = 'pai.sidebarHidden';
+const ACTIVITY_HIDDEN_KEY = 'pai.activityHidden';
+function storedChoice(key) { try { const v = localStorage.getItem(key); return v === null ? null : v === '1'; } catch (_) { return null; } }
+function sidebarHidden() { return $('app').classList.contains('sidebar-folded'); }
+function activityHidden() { return $('app').classList.contains('activity-folded'); }
+function applySidebarHidden(hidden) {
+  $('app').classList.toggle('sidebar-folded', !!hidden);
+  $('toggle-sessions').setAttribute('aria-expanded', String(!hidden));
+  try { localStorage.setItem(SIDEBAR_HIDDEN_KEY, hidden ? '1' : '0'); } catch (_) {}
+}
+function applyActivityHidden(hidden) {
+  $('app').classList.toggle('activity-folded', !!hidden);
+  $('toggle-activity').setAttribute('aria-expanded', String(!hidden));
+  try { localStorage.setItem(ACTIVITY_HIDDEN_KEY, hidden ? '1' : '0'); } catch (_) {}
+}
 // The service bar is a stable one-line header when collapsed and a bounded
 // details panel when expanded. The choice is a browser preference, like the
 // session list and the theme.

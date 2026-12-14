@@ -861,6 +861,28 @@ const wide = browser();
 assert.equal(wide.run('phoneLayout()'), false);
 assert.equal(wide.get('composer-trust').hidden, false, 'a wide screen keeps the composer open');
 assert.equal(wide.run('configOpen()'), false, 'the settings card is closed until asked for, at every width');
+
+// On a wide screen the same header buttons fold the side columns, so the
+// conversation can take the whole width without dragging a panel around. The
+// choice is per panel and remembered; a phone keeps drawers instead.
+wide.run('applyLayoutDefaults()');
+assert.equal(wide.run('sidebarHidden()'), false, 'both columns start open on a wide screen');
+assert.equal(wide.run('activityHidden()'), false);
+wide.run('applySidebarHidden(true)');
+assert.equal(wide.run("$('app').classes.has('sidebar-folded')"), true, 'folding adds the layout class');
+assert.equal(wide.get('toggle-sessions').attributes['aria-expanded'], 'false', 'and the button reports it closed');
+assert.equal(wide.run("localStorage.getItem('pai.sidebarHidden')"), '1', 'the fold is remembered');
+wide.run('applyActivityHidden(true)');
+assert.equal(wide.run("$('app').classes.has('activity-folded')"), true);
+assert.equal(wide.run("localStorage.getItem('pai.activityHidden')"), '1');
+wide.run('applySidebarHidden(false); applyActivityHidden(false)');
+assert.equal(wide.run("$('app').classes.has('sidebar-folded')"), false, 'unfolding clears the class');
+const restored = browser();
+restored.run("localStorage.setItem('pai.sidebarHidden','1'); applyLayoutDefaults()");
+assert.equal(restored.run('sidebarHidden()'), true, 'a remembered fold is restored on a wide screen');
+const phoneFold = browser({phone: true});
+phoneFold.run("localStorage.setItem('pai.sidebarHidden','1'); applyLayoutDefaults()");
+assert.equal(phoneFold.run('sidebarHidden()'), false, 'a phone uses the drawer, not a fold');
 // A drawer over the conversation has two ways out: the scrim (touch) and Escape
 // (keyboard). Both leave the header button reporting the truth.
 const drawer = browser({phone: true});
