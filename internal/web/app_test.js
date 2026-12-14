@@ -631,6 +631,7 @@ assert.equal(descendants(multiCard).filter(n => n.tag === 'summary' && n.textCon
 const threshold = browser();
 threshold.run('selected = "one"; generation++; compactAfterMetadata(200000, false);');
 assert.equal(threshold.get('compact-after').value, '', 'the default leaves the box empty, not 0');
+assert.equal(threshold.get('compact-after').placeholder, '200k', 'the default is shown greyed in the box, not only in the hint');
 assert.match(threshold.get('compact-after-hint').textContent, /configured default/, 'the hint names the default');
 threshold.run('compactAfterMetadata(0, true);');
 assert.equal(threshold.get('compact-after').value, '0', 'an explicit zero is shown');

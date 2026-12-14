@@ -151,7 +151,7 @@ function compactAfterControls() {
   $('compact-after-hint').textContent = compactAfterHint();
 }
 function compactAfterHint() {
-  if (savedCompactAfter === null) return 'Using the configured default';
+  if (savedCompactAfter === null) return 'Using the configured default (shown greyed above)';
   if (savedCompactAfter === 0) return 'This session never compacts automatically';
   return 'This session compacts at ' + tokenCount(savedCompactAfter) + ' tokens';
 }
@@ -159,6 +159,11 @@ function compactAfterMetadata(tokens, overridden) {
   savedCompactAfter = overridden ? Number(tokens) || 0 : null;
   const input = $('compact-after');
   if (!compactAfterDirty) input.value = savedCompactAfter === null ? '' : String(savedCompactAfter);
+  // The default is shown greyed in the box, not only described underneath: an
+  // empty box looked like "no value" when it meant "the configured one", and a
+  // reader had to read the hint to learn a number they were about to be asked for.
+  if (savedCompactAfter === null) input.placeholder = tokenCount(Number(tokens) || 0);
+  else input.placeholder = 'default';
   compactAfterControls();
 }
 async function loadCompactAfter() {

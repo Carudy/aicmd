@@ -11,9 +11,9 @@
     background: var(--panel);
 }
 
-/* Both lists live in one scroll region: with a handful of sessions the sections
-   sit one after another instead of the list stretching and pushing Groups to the
-   floor, and with many of them the region scrolls rather than clipping. */
+/* Both lists live in one column, each heading pinned above its own bounded
+   scroll region: a handful of sessions sits one after another instead of the
+   list stretching, and many of them scroll without moving Groups out of reach. */
 #sidebar-lists {
     display: flex;
     flex: 1 1 auto;
@@ -193,20 +193,39 @@ header p {
     display: flex;
     flex-direction: column;
     gap: 10px;
+    min-height: 0;
 }
 
 #sessions-body[hidden] {
     display: none;
 }
 
+/* The list itself is the scroll region, not the whole sidebar: with many
+   sessions, an unbounded list pushed the Groups heading past the bottom of the
+   screen, so the two panels could not both be reached without scrolling the
+   panel heads too. Bounding the list keeps each section's heading in place and
+   lets a long list scroll inside its own box. */
+#sessions {
+    max-height: 42vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
 #groups-body {
     display: flex;
     flex-direction: column;
     gap: 10px;
+    min-height: 0;
 }
 
 #groups-body[hidden] {
     display: none;
+}
+
+#groups {
+    max-height: 30vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
 }
 
 #groups-status {
