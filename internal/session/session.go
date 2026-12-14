@@ -61,6 +61,12 @@ type Meta struct {
 	// see TokenScale. Zero means no request has reported yet.
 	PromptTokens   int `json:"prompt_tokens,omitempty"`
 	PromptEstimate int `json:"prompt_estimate,omitempty"`
+
+	// Starred pins a session to the top of the list; favorites sort before others
+	// and by most recently starred first. TrustAll records the session's
+	// auto-approval toggle, which survives a serve restart.
+	Starred  bool `json:"starred,omitempty"`
+	TrustAll bool `json:"trust_all,omitempty"`
 }
 
 // TokenScale converts PAI's token estimate into the provider's accounting, learned

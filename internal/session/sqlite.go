@@ -75,6 +75,8 @@ CREATE TABLE IF NOT EXISTS turn_overrides (
 	for _, col := range [][2]string{
 		{"prompt_tokens", "INTEGER NOT NULL DEFAULT 0"},
 		{"prompt_estimate", "INTEGER NOT NULL DEFAULT 0"},
+		{"starred_at", "INTEGER NOT NULL DEFAULT 0"},
+		{"trust_all", "INTEGER NOT NULL DEFAULT 0"},
 	} {
 		if err := s.ensureColumn("sessions", col[0], col[1]); err != nil {
 			return err
@@ -343,11 +345,13 @@ func (s *sqliteStore) Get(name string) (*Session, error) {
 		createdAt int64
 		updatedAt int64
 		nextWake  sql.NullInt64
+		starredAt int64
+		trustAll  int
 	)
 	err := s.db.QueryRow(
-		`SELECT name, id, role, model, cwd, title, created_at, updated_at, prompt_tokens, prompt_estimate, mode, state, next_wake
+		`SELECT name, id, role, model, cwd, title, created_at, updated_at, prompt_tokens, prompt_estimate, mode, state, next_wake, starred_at, trust_all
 		 FROM sessions WHERE name = ?`, name).
-		Scan(&m.Name, &m.ID, &m.Role, &m.Model, &m.Cwd, &m.Title, &createdAt, &updatedAt, &m.PromptTokens, &m.PromptEstimate, &m.Mode, &m.State, &nextWake)
+		Scan(&m.Name, &m.ID, &m.Role, &m.Model, &m.Cwd, &m.Title, &createdAt, &updatedAt, &m.PromptTokens, &m.PromptEstimate, &m.Mode, &m.State, &nextWake, &starredAt, &trustAll)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("%w: %s", ErrNotFound, name)
 	}
@@ -356,6 +360,8 @@ func (s *sqliteStore) Get(name string) (*Session, error) {
 	}
 	m.CreatedAt, m.UpdatedAt = time.Unix(createdAt, 0), time.Unix(updatedAt, 0)
 	m.NextWake = unixPtr(nextWake)
+	m.Starred = starredAt > 0
+	m.TrustAll = trustAll != 0
 
 	rows, err := s.db.Query(`SELECT seq, role, kind, content, at, essential, event_id FROM turns WHERE name = ? ORDER BY seq`, name)
 	if err != nil {
@@ -431,8 +437,8 @@ func (s *sqliteStore) List() ([]Meta, error) {
 	rows, err := s.db.Query(`
 SELECT s.name, s.id, s.role, s.model, s.cwd, s.title, s.created_at, s.updated_at,
        (SELECT COUNT(1) FROM turns t WHERE t.name = s.name),
-       s.mode, s.state, s.next_wake
-FROM sessions s ORDER BY s.updated_at DESC, s.name`)
+       s.mode, s.state, s.next_wake, s.starred_at, s.trust_all
+FROM sessions s ORDER BY s.starred_at DESC, s.updated_at DESC, s.name`)
 	if err != nil {
 		return nil, err
 	}
@@ -446,12 +452,16 @@ FROM sessions s ORDER BY s.updated_at DESC, s.name`)
 			updatedAt int64
 			turns     int
 			nextWake  sql.NullInt64
+			starredAt int64
+			trustAll  int
 		)
-		if err := rows.Scan(&m.Name, &m.ID, &m.Role, &m.Model, &m.Cwd, &m.Title, &createdAt, &updatedAt, &turns, &m.Mode, &m.State, &nextWake); err != nil {
+		if err := rows.Scan(&m.Name, &m.ID, &m.Role, &m.Model, &m.Cwd, &m.Title, &createdAt, &updatedAt, &turns, &m.Mode, &m.State, &nextWake, &starredAt, &trustAll); err != nil {
 			return nil, err
 		}
 		m.CreatedAt, m.UpdatedAt, m.Turns = time.Unix(createdAt, 0), time.Unix(updatedAt, 0), turns
 		m.NextWake = unixPtr(nextWake)
+		m.Starred = starredAt > 0
+		m.TrustAll = trustAll != 0
 		metas = append(metas, m)
 	}
 	return metas, rows.Err()
@@ -503,6 +513,46 @@ func (s *sqliteStore) SetModel(name, model string) error { return s.setField(nam
 func (s *sqliteStore) SetRole(name, role string) error   { return s.setField(name, "role", role) }
 func (s *sqliteStore) SetWorkingDir(name, cwd string) error {
 	return s.setField(name, "cwd", cwd)
+}
+
+// SetStarred pins or unpins a session. It touches only starred_at: starring is
+// not conversation activity and must not reorder the unpinned list.
+func (s *sqliteStore) SetStarred(name string, on bool) error {
+	if err := validate(name); err != nil {
+		return err
+	}
+	at := int64(0)
+	if on {
+		at = time.Now().Unix()
+	}
+	res, err := s.db.Exec(`UPDATE sessions SET starred_at = ? WHERE name = ?`, at, name)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return fmt.Errorf("%w: %s", ErrNotFound, name)
+	}
+	return nil
+}
+
+// SetTrustAll persists the auto-approval toggle. It does not touch updated_at:
+// flipping a switch is not conversation activity either.
+func (s *sqliteStore) SetTrustAll(name string, on bool) error {
+	if err := validate(name); err != nil {
+		return err
+	}
+	flag := 0
+	if on {
+		flag = 1
+	}
+	res, err := s.db.Exec(`UPDATE sessions SET trust_all = ? WHERE name = ?`, flag, name)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return fmt.Errorf("%w: %s", ErrNotFound, name)
+	}
+	return nil
 }
 
 // SetUsage records the prompt size a provider reported next to the estimate made for

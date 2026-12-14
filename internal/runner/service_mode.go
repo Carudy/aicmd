@@ -50,6 +50,16 @@ func (m *Manager) StartServices() error {
 	}
 	specs, _ := m.backend.(ServiceInfoBackend)
 	for _, meta := range metas {
+		// Trust-all is persisted for every session, not only residents, so a
+		// restart resumes the same answering mode the switch shows.
+		if meta.TrustAll {
+			m.mu.Lock()
+			if m.trustAll == nil {
+				m.trustAll = make(map[string]bool)
+			}
+			m.trustAll[meta.Name] = true
+			m.mu.Unlock()
+		}
 		if meta.Mode != ModeService {
 			continue
 		}

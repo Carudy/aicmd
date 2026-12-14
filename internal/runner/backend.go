@@ -34,6 +34,11 @@ type Meta struct {
 	// TokenScale converts PAI's token estimate into the provider's own accounting,
 	// learned from the session's last request. Zero means uncalibrated.
 	TokenScale float64 `json:"token_scale,omitempty"`
+	// Starred pins a session to the top of the list; favorites sort first, most
+	// recently starred first. TrustAll records the session's auto-approval toggle,
+	// which survives a serve restart.
+	Starred  bool `json:"starred,omitempty"`
+	TrustAll bool `json:"trust_all,omitempty"`
 }
 type History struct {
 	Meta
@@ -413,6 +418,18 @@ type ContextSetter interface {
 // dropped turns (nil lets the backend choose its configured default).
 type RewindBackend interface {
 	Rewind(name string, keep int, backup *bool) error
+}
+
+// StarredBackend is optional; pinning a session in the sidebar must not require a
+// backend that cannot persist the mark.
+type StarredBackend interface {
+	SetStarred(name string, on bool) error
+}
+
+// TrustAllBackend is optional; persisting the auto-approval toggle across a
+// restart must not require a backend that cannot store it.
+type TrustAllBackend interface {
+	SetTrustAll(name string, on bool) error
 }
 
 // RoleSetter is optional; changing a session's role must not require a backend

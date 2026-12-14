@@ -292,7 +292,7 @@ header p {
 
 .session-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-rows: auto auto;
     column-gap: 6px;
     align-items: center;
@@ -354,8 +354,20 @@ header p {
     white-space: nowrap;
 }
 
-.session-row .session-delete {
+.session-row .session-star {
     grid-column: 2;
+    grid-row: 1;
+    padding: 0 4px;
+    font-style: normal;
+    color: var(--muted);
+}
+
+.session-row .session-star.on {
+    color: #e0a100;
+}
+
+.session-row .session-delete {
+    grid-column: 3;
     grid-row: 1;
     padding: 0 6px;
     font-style: normal;
@@ -365,13 +377,18 @@ header p {
 /* Reveal the delete control on hover for pointer devices; touch devices, which
    have no hover, keep it visible. */
 @media (hover: hover) {
-    .session-row .session-delete {
+    .session-row .session-delete,
+    .session-row .session-star:not(.on) {
         opacity: 0;
         transition: opacity 0.1s ease-in-out;
     }
     .session-row:hover .session-delete,
     .session-row:focus-within .session-delete,
-    .session-row.selected .session-delete {
+    .session-row.selected .session-delete,
+    .session-row:hover .session-star,
+    .session-row:focus-within .session-star,
+    .session-row.selected .session-star,
+    .session-row .session-star.on {
         opacity: 1;
     }
 }

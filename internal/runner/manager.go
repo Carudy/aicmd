@@ -246,9 +246,9 @@ func (m *Manager) CreateWithRole(name, cwd, role string) (Meta, error) {
 
 // SetTrustAll turns a session's trust-all mode on or off. While it is on, every
 // command and file-change confirmation is approved without a prompt. The flag is
-// in-memory only and never persisted, so a restart re-asks. Turning it on also
-// answers a confirmation that is already waiting, so the switch takes effect at
-// once rather than after the user also clicks the pending card.
+// persisted so a serve restart keeps it, and StartServices reloads it. Turning it
+// on also answers a confirmation that is already waiting, so the switch takes
+// effect at once rather than after the user also clicks the pending card.
 // SetCommandTrust grants or revokes one command name for a session. Trust is
 // name-based, so the name must be a bare command name: a path or a whole command
 // line would not mean what it looks like.
@@ -444,6 +444,11 @@ func (m *Manager) SetTrustAll(name string, on bool) error {
 	} else {
 		delete(m.trustAll, name)
 	}
+	if tb, ok := m.backend.(TrustAllBackend); ok {
+		if err := tb.SetTrustAll(name, on); err != nil {
+			return err
+		}
+	}
 	w := m.entries[name]
 	if w == nil {
 		return nil
@@ -467,6 +472,26 @@ func (m *Manager) TrustAll(name string) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.trustAll[name]
+}
+
+// SetStarred pins or unpins a session in the sidebar. It is a display fact only,
+// so it never retires the runtime.
+func (m *Manager) SetStarred(name string, on bool) error {
+	b, ok := m.backend.(StarredBackend)
+	if !ok {
+		return errors.New("backend does not support starring sessions")
+	}
+	m.mu.Lock()
+	if m.closed || m.ctx.Err() != nil {
+		m.mu.Unlock()
+		return ErrClosed
+	}
+	known := m.knownSessionLocked(name)
+	m.mu.Unlock()
+	if !known {
+		return ErrNotFound
+	}
+	return b.SetStarred(name, on)
 }
 
 // knownSessionLocked reports whether name is a live worker, a retained failure,
@@ -816,7 +841,12 @@ func (m *Manager) Rename(name, newName string) error {
 	m.clearFailureLocked(name)
 	m.clearFailureLocked(newName)
 	delete(m.entries, name)
-	delete(m.trustAll, name)
+	// The row carries its star and trust-all columns across the rename, so the
+	// manager's cache follows the name instead of dropping it.
+	if m.trustAll[name] {
+		delete(m.trustAll, name)
+		m.trustAll[newName] = true
+	}
 	// A rename needs no per-map migration: the record carries its own name, so the
 	// move is one delete and one insert and identity, spec, and stopped state all
 	// travel with it.

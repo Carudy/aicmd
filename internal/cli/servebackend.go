@@ -36,7 +36,8 @@ const serviceQueueLimit = 20
 func serveMeta(m session.Meta) runner.Meta {
 	return runner.Meta{Name: m.Name, ID: m.ID, Role: m.Role, Model: m.Model, Cwd: m.Cwd,
 		CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt, Mode: m.Mode, State: m.State,
-		NextWake: m.NextWake, TokenScale: m.TokenScale(), Turns: m.Turns}
+		NextWake: m.NextWake, TokenScale: m.TokenScale(), Turns: m.Turns,
+		Starred: m.Starred, TrustAll: m.TrustAll}
 }
 
 // The serve backend is the production implementation of the optional resident
@@ -1041,6 +1042,39 @@ func (b *serveBackend) SetRole(name, role string) error {
 
 // SetWorkingDir changes the workspace used by the next instruction without
 // changing process cwd or the session's conversation.
+// SetStarred pins or unpins a session in the sidebar. It does not reorder the
+// unpinned list, so it touches only the star column.
+func (b *serveBackend) SetStarred(name string, on bool) error {
+	if !session.ValidName(name) {
+		return errors.New("invalid session name")
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if err := b.store.SetStarred(name, on); err != nil {
+		if errors.Is(err, session.ErrNotFound) {
+			return runner.ErrNotFound
+		}
+		return fmt.Errorf("set session starred: %w", err)
+	}
+	return nil
+}
+
+// SetTrustAll persists the auto-approval toggle for a session.
+func (b *serveBackend) SetTrustAll(name string, on bool) error {
+	if !session.ValidName(name) {
+		return errors.New("invalid session name")
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if err := b.store.SetTrustAll(name, on); err != nil {
+		if errors.Is(err, session.ErrNotFound) {
+			return runner.ErrNotFound
+		}
+		return fmt.Errorf("set session trust-all: %w", err)
+	}
+	return nil
+}
+
 func (b *serveBackend) SetWorkingDir(name, cwd string) error {
 	if !session.ValidName(name) {
 		return errors.New("invalid session name")

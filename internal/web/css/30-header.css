@@ -118,12 +118,6 @@
     min-width: 0;
 }
 
-#schedule-state {
-    flex: 1 1 260px;
-    margin: 0;
-    min-width: 0;
-}
-
 @media (max-width: 620px) {
     .config-row {
         grid-template-columns: minmax(0, 1fr);

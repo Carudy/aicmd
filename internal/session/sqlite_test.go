@@ -18,6 +18,82 @@ func openSQLiteStore(t *testing.T) *sqliteStore {
 	return store.(*sqliteStore)
 }
 
+// A favorite sorts ahead of the unpinned rows, most recently starred first, and
+// starring does not touch updated_at (so the unpinned order is unchanged).
+func TestStarredSortsFirstAndSurvivesAReload(t *testing.T) {
+	dir := t.TempDir()
+	store, err := openBackend(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"old", "mid", "new"} {
+		if _, err := store.Create(Meta{Name: name, Role: "devops"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before, err := store.Get("old")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetStarred("old", true); err != nil {
+		t.Fatal(err)
+	}
+	after, err := store.Get("old")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !after.Meta.Starred {
+		t.Fatal("SetStarred did not persist")
+	}
+	if !after.Meta.UpdatedAt.Equal(before.Meta.UpdatedAt) {
+		t.Fatalf("starring moved updated_at: %v -> %v", before.Meta.UpdatedAt, after.Meta.UpdatedAt)
+	}
+	metas, err := store.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if metas[0].Name != "old" {
+		t.Fatalf("starred row is not first: %+v", metas)
+	}
+	if err := store.SetStarred("old", false); err != nil {
+		t.Fatal(err)
+	}
+	metas, err = store.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if metas[0].Name == "old" {
+		t.Fatalf("unstarred row kept its pin: %+v", metas)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	// Trust-all survives reopening the same file, and a fresh row defaults off.
+	store, err = openBackend(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if err := store.SetTrustAll("mid", true); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.Get("mid")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.Meta.TrustAll {
+		t.Fatal("SetTrustAll did not persist")
+	}
+	plain, err := store.Get("new")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plain.Meta.TrustAll {
+		t.Fatal("an untouched session is not trusted")
+	}
+}
+
 // Essential is a per-turn, revocable flag persisted in its own column, independent
 // of the turn's override surgery.
 func TestSetEssentialRoundTrip(t *testing.T) {

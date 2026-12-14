@@ -70,11 +70,6 @@ function controls() {
   // group lead would orphan the group); hiding the button says so before the click.
   $('demote-schedule').hidden = !resident;
   $('demote-schedule').disabled = !configReady;
-  $('schedule-state').textContent = !ready
-    ? ''
-    : resident
-      ? 'This session runs on its own schedule, so it may join a group.'
-      : 'Adding a schedule gives this session watchers and makes it eligible for a group.';
 }
 // ── Trust-all switch ────────────────────────────────────────
 // A per-session auto-approval toggle. The server is the authority (it keeps the
@@ -166,12 +161,6 @@ function compactAfterControls() {
   const disabled = !selected || modelBlocked || compactAfterApplying;
   input.disabled = disabled;
   $('apply-compact-after').disabled = disabled || input.value === String(savedCompactAfter) || (input.value === '' && savedCompactAfter === null);
-  $('compact-after-hint').textContent = compactAfterHint();
-}
-function compactAfterHint() {
-  if (savedCompactAfter === null) return 'Using the configured default (shown greyed above)';
-  if (savedCompactAfter === 0) return 'This session never compacts automatically';
-  return 'This session compacts at ' + tokenCount(savedCompactAfter) + ' tokens';
 }
 function compactAfterMetadata(tokens, overridden) {
   savedCompactAfter = overridden ? Number(tokens) || 0 : null;

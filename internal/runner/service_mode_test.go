@@ -244,6 +244,22 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 	t.Fatalf("timed out waiting for %s", what)
 }
 
+// trustAll is persisted on the backend, so a fresh manager (a serve restart) must
+// pick it up from the listing rather than defaulting to off.
+func TestStartServicesReloadsPersistedTrustAll(t *testing.T) {
+	backend := &serviceTestBackend{
+		meta: Meta{Name: "chat", ID: "sid-1", Mode: ModeChat, Cwd: t.TempDir(), CreatedAt: time.Now(), TrustAll: true},
+	}
+	m := New(context.Background(), backend, 2)
+	defer m.Close()
+	if err := m.StartServices(); err != nil {
+		t.Fatal(err)
+	}
+	if !m.TrustAll("chat") {
+		t.Fatal("a persisted trust-all was not reloaded at startup")
+	}
+}
+
 // A registered service starts a resident worker on its first scheduler wake,
 // runs one activation, acks the event, and returns to suspended. A user Send
 // becomes a durable event and wakes the same worker.

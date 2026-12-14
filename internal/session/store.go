@@ -28,6 +28,11 @@ type Store interface {
 	SetRole(name, role string) error
 	// SetWorkingDir updates the workspace without changing conversation history.
 	SetWorkingDir(name, cwd string) error
+	// SetStarred marks or unmarks a session as a favorite. Favorites sort first,
+	// most recently starred first; the rest sort by recent activity.
+	SetStarred(name string, on bool) error
+	// SetTrustAll persists the session's auto-approval toggle across restarts.
+	SetTrustAll(name string, on bool) error
 	// SetOverride stores or replaces the user's surgery on one turn, returning
 	// ErrNotFound when the session or the turn does not exist.
 	SetOverride(name string, o Override) error

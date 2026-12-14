@@ -639,13 +639,11 @@ assert.equal(descendants(multiCard).filter(n => n.tag === 'summary' && n.textCon
 const threshold = browser();
 threshold.run('selected = "one"; generation++; compactAfterMetadata(200000, false);');
 assert.equal(threshold.get('compact-after').value, '', 'the default leaves the box empty, not 0');
-assert.equal(threshold.get('compact-after').placeholder, '200k', 'the default is shown greyed in the box, not only in the hint');
-assert.match(threshold.get('compact-after-hint').textContent, /configured default/, 'the hint names the default');
+assert.equal(threshold.get('compact-after').placeholder, '200k', 'the default is shown greyed in the box');
 threshold.run('compactAfterMetadata(0, true);');
 assert.equal(threshold.get('compact-after').value, '0', 'an explicit zero is shown');
-assert.match(threshold.get('compact-after-hint').textContent, /never compacts/, 'zero is explained, not left ambiguous');
 threshold.run('compactAfterMetadata(120000, true);');
-assert.match(threshold.get('compact-after-hint').textContent, /120k/, 'a set value is shown in the hint');
+assert.equal(threshold.get('compact-after').value, '120000', 'a set value is shown in the box');
 assert.equal(threshold.get('apply-compact-after').disabled, true, 'Apply is disabled until the value changes');
 // modelBlocked is set from the snapshot in the real page; an idle session is not
 // blocked, which is the state this case is about.
@@ -657,11 +655,9 @@ assert.equal(threshold.get('apply-compact-after').disabled, false, 'a changed va
 const schedule = browser();
 schedule.run("selected = 'one'; selectedMode = 'chat'; modelBlocked = false; sessionMetadata({name:'one', mode:'chat'}); controls();");
 assert.equal(schedule.get('edit-schedule').textContent, 'Add schedule', 'a chat session is offered a schedule');
-assert.match(schedule.get('schedule-state').textContent, /eligible for a group/, 'and the entry says what it buys');
 assert.equal(schedule.get('edit-schedule').disabled, false, 'an idle session can be promoted');
 schedule.run("sessionMetadata({name:'one', mode:'service'}); controls();");
 assert.equal(schedule.get('edit-schedule').textContent, 'Edit schedule', 'a resident session edits the one it has');
-assert.match(schedule.get('schedule-state').textContent, /may join a group/, 'and the state line reflects residency');
 schedule.run("modelBlocked = true; controls();");
 assert.equal(schedule.get('edit-schedule').disabled, true, 'a busy session cannot change its kind');
 
@@ -1159,8 +1155,12 @@ assert.match(markup, /Apply<\/button>\s*<\/form>/);
 assert.match(markup, /<input id="session-model"[^>]*placeholder="provider:model"/);
 assert.match(markup, /<select id="reasoning-select"/);
 assert.match(markup, /<ul id="model-options"[^>]*role="listbox"/);
-assert.match(markup, /Suggestions are the configured default and saved session models/);
-assert.match(markup, /Type any configured provider:model/);
+// The explanatory hints were removed: the settings card keeps only controls, and
+// the context panel only its figures.
+assert.ok(!/id="model-hint"/.test(markup), 'the model hint paragraph is gone');
+assert.ok(!/id="compact-after-hint"/.test(markup), 'the compaction hint line is gone');
+assert.ok(!/id="schedule-state"/.test(markup), 'the schedule note is gone');
+assert.match(markup, /<form id="schedule-form"/);
 const usagePage = browser();
 usagePage.run("snapshot({state:'awaiting',usage_calls:0})");
 assert.equal(usagePage.get('token-usage').hidden, true);
@@ -1274,15 +1274,23 @@ async function verifySessionList() {
   assert.equal(rows.length, 2, 'each saved session renders a row');
   assert.ok(rows[0].classes.has('selected'), 'the open session row is marked selected');
   assert.ok(!rows[1].classes.has('selected'));
-  assert.deepEqual(rows[0].children.map(node => node.textContent), ['one', '✕']);
-  assert.equal(rows[0].children[1].title, 'Delete this session');
+  assert.deepEqual(rows[0].children.map(node => node.textContent), ['one', '☆', '✕']);
+  assert.equal(rows[0].children[2].title, 'Delete this session');
+  assert.equal(rows[0].children[1].title, 'Star this session to pin it to the top');
   p.run("globalThis.del=[]; api=async(path,body)=>{del.push([path,body]);return {ok:true};}; sessions=async()=>{}; confirm=()=>false");
-  await rows[1].children[1].onclick({stopPropagation(){}});
+  await rows[1].children[2].onclick({stopPropagation(){}});
   assert.equal(p.run('del.length'), 0, 'declining the prompt deletes nothing');
   p.run('confirm=()=>true');
-  await rows[1].children[1].onclick({stopPropagation(){}});
+  await rows[1].children[2].onclick({stopPropagation(){}});
   assert.deepEqual(JSON.parse(p.run('JSON.stringify(del)')), [['delete', {name:'two'}]], 'a confirmed delete removes the right session');
   assert.equal(p.run('selected'), 'one', 'deleting another session keeps the open one');
+  // The star posts the pin and reloads the list, which reorders it server-side.
+  const s = browser();
+  s.run("selected='one'; globalThis.calls=[]; api=async(path,body)=>{calls.push([path,body]);return {sessions:[],total:0};};");
+  await s.run('toggleStar("one", true)');
+  const posted = JSON.parse(s.run('JSON.stringify(calls)'));
+  assert.deepEqual(posted[0], ['star', {name:'one', starred:true}], 'starring posts the toggle');
+  assert.equal(posted[1][0], 'sessions?offset=0&limit=100', 'and reloads the list in server order');
 }
 // The model field is a combobox: focus shows every suggestion, typing filters,
 // and choosing one fills the field (free text is still allowed).
@@ -2113,13 +2121,13 @@ async function verifySessionStateRefresh() {
   p.run("selected='river'");
   await p.run('sessions(true)');
   const row = p.get('sessions').children[0];
-  const line = row.children[2];
+  const line = row.children[3];
   assert.match(line.textContent, /^Idle · next /, 'the persisted state paints as idle');
   assert.equal(line.dataset.state, 'suspended');
   p.run("selected=''; sessions(true)");
   await p.run('sessions(true)');
   const compact = p.get('sessions').children[0];
-  assert.equal(compact.children.length, 2, 'an unselected row is name and delete only, one line');
+  assert.equal(compact.children.length, 3, 'an unselected row is name, star and delete, one line');
   const pill = compact.children[0].children.find(node => node.className === 'session-pill');
   assert.equal(pill.textContent, 'Idle', 'the same word rides on the name line');
   assert.equal(pill.dataset.state, 'suspended');
@@ -2129,7 +2137,7 @@ async function verifySessionStateRefresh() {
   p.run("selected='river'");
   await p.run('sessions(true)');
   const selectedRow = p.get('sessions').children[0];
-  const selectedLine = selectedRow.children[2];
+  const selectedLine = selectedRow.children[3];
   p.run("api = async () => ({total:1,sessions:[{name:'river',mode:'service',state:'busy',next_wake:null}]})");
   await p.run('refreshSessionStates()');
   assert.equal(selectedLine.textContent, 'Working', 'a live busy state replaces the persisted one');

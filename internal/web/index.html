@@ -183,13 +183,11 @@
                                     <button id="apply-model" type="submit" disabled>Apply</button>
                                 </form>
                             </div>
-                            <p id="model-hint" class="settings-note">Suggestions are the configured default and saved session models. Type any configured provider:model; spaces around the colon are accepted.</p>
                             <!-- A session's kind is a setting, not a birthmark: this is where
                                  a chat session gains a schedule (and with it the watcher and
                                  group tools), and where a resident one is edited. -->
                             <div class="config-row">
                                 <form id="schedule-form" aria-label="Session schedule">
-                                    <span id="schedule-state" class="settings-note"></span>
                                     <button id="edit-schedule" type="button" title="Give this session a schedule, or edit the one it has" disabled>Add schedule</button>
                                     <button id="demote-schedule" type="button" title="Remove the schedule, its watchers, and its queued events; the transcript is kept" disabled hidden>Remove schedule</button>
                                 </form>
@@ -436,7 +434,6 @@
                     </label>
                 </header>
                 <div id="context-pane" class="context-pane">
-                    <p>Reasoning, compaction &amp; context</p>
                     <div id="context-usage" class="context-usage">
                         <p id="context-size"></p>
                         <p id="context-detail"></p>
@@ -447,7 +444,6 @@
                                    placeholder="tokens" autocomplete="off" disabled />
                             <button id="apply-compact-after" type="submit" disabled>Apply</button>
                         </form>
-                        <p id="compact-after-hint" class="muted"></p>
                         <button
                             id="compress-now"
                             type="button"

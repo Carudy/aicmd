@@ -368,12 +368,22 @@ async function sessions(reset = false) {
     button.title = meta.name;
     button.setAttribute('aria-current', meta.name === selected ? 'page' : 'false');
     button.onclick = () => select(meta.name, meta.cwd);
+    // A favorite is pinned to the top of the list. The star is the same kind of
+    // corner control as delete: always visible when set, revealed on hover
+    // otherwise, so the row stays one tight line.
+    const star = text('button', meta.starred ? '★' : '☆', 'session-star' + (meta.starred ? ' on' : ''));
+    star.type = 'button';
+    star.title = meta.starred ? 'Unstar this session' : 'Star this session to pin it to the top';
+    star.setAttribute('aria-label', (meta.starred ? 'Unstar ' : 'Star ') + meta.name);
+    star.setAttribute('aria-pressed', String(!!meta.starred));
+    star.onclick = event => { event.stopPropagation(); return toggleStar(meta.name, !meta.starred); };
     const remove = text('button', '✕', 'session-delete');
     remove.type = 'button';
     remove.title = 'Delete this session';
     remove.setAttribute('aria-label', 'Delete session ' + meta.name);
     remove.onclick = event => { event.stopPropagation(); return deleteSession(meta.name); };
     row.append(button);
+    row.append(star);
     row.append(remove);
     if (meta.mode === 'service') {
       // Two lines in a narrow column: name on top, then state and the next wake
@@ -404,4 +414,13 @@ async function sessions(reset = false) {
   $('sessions-status').textContent = sessionOffset ? '' : 'No saved sessions yet. Use + New session to create one.';
   if (!sessionOffset) $('sessions-status').scrollIntoView?.({block: 'nearest'});
   return page.sessions || [];
+}
+// The star is a list-order fact, so flipping it reloads the list: the server
+// sorts favorites first, and the row must move to where that says it belongs.
+async function toggleStar(name, on) {
+  if (!name) return;
+  try {
+    await api('star', {name, starred: on});
+  } catch (e) { error(e); return; }
+  await sessions(true).catch(error);
 }
