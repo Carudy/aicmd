@@ -1653,13 +1653,17 @@ async function verifyAuthGate() {
 
 async function verifyIdentity() {
   const p = browser();
-  p.run("api = async () => ({identity:'dev@pai-host'}); info()");
+  p.run("api = async () => ({identity:'dev@pai-host', version:'v0.9.8'}); info()");
   await p.run('info()');
   assert.equal(p.get('identity').textContent, 'dev@pai-host', 'the sidebar names the serving host');
   assert.equal(p.get('identity').hidden, false);
+  // The version is the answering build, so an upgraded serve shows the new one.
+  assert.equal(p.get('version').textContent, 'v0.9.8', 'the sidebar names the build');
+  assert.equal(p.get('version').hidden, false);
   p.run("api = async () => ({identity:''}); info()");
   await p.run('info()');
   assert.equal(p.get('identity').hidden, true, 'an empty identity keeps the line hidden');
+  assert.equal(p.get('version').hidden, true, 'a missing version keeps the line hidden');
 }
 
 Promise.all([verifyWorkingDir(), verifySendFailure(), verifySendReconcile(), verifyStreamBackoff(), verifyAPITimeout(), verifyHistory(), verifyMetadata(), verifyCreate(), verifyModels(), verifyRewind(), verifyRole(), verifySessionList(), verifyDeleteOpen(), verifyModelOptions(), verifyComposer(), verifyJumpButtons(), verifyAuthGate(), verifyContext(), verifyDiagnostics(), verifySessionURL(), verifySessionLoading(), verifyTokenEstimate(), verifyCompressNow(), verifyIdentity(), verifyServiceMode(), verifyGroupPanel(), verifyGroupWrites(), verifyMailCard(), verifySessionStateRefresh(), verifyGroupActivityWindow()]).then(() => console.log('web UI tests passed')).catch(e => { console.error(e); process.exitCode = 1; });

@@ -152,6 +152,12 @@ async function info() {
   const label = $('identity');
   label.textContent = identity;
   label.hidden = !identity;
+  // The version comes from the binary on every load, so an upgraded serve shows
+  // the new one without the page having to guess or cache it.
+  const version = typeof data.version === 'string' ? data.version.trim() : '';
+  const stamp = $('version');
+  stamp.textContent = version;
+  stamp.hidden = !version;
 }
 function query(endpoint, offset, limit = 100) { return endpoint + '?name=' + encodeURIComponent(selected) + '&offset=' + offset + '&limit=' + limit; }
 // One service row's second line, shared by the first paint and a live refresh so

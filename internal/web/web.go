@@ -279,8 +279,10 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if !method(w, r, http.MethodGet) {
 			return
 		}
-		// Bootstrap metadata for the page: where the UI connects, not what it may do.
-		respond(w, 200, map[string]string{"identity": h.identity})
+		// Bootstrap metadata for the page: where the UI connects, and which build
+		// is answering. The version comes from the binary, so a page served by an
+		// upgraded process shows the new one on the next load.
+		respond(w, 200, map[string]string{"identity": h.identity, "version": core.Version})
 	case "/api/models":
 		if !method(w, r, http.MethodGet) {
 			return

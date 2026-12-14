@@ -250,7 +250,7 @@ function renderTurns(turns) {
     const letter = mail ? mailParts(turn.Content) : null;
     const summary = turn.Kind === 'summary' ? summaryParts(turn.Content) : null;
     const article = text('article', '', 'turn ' + (mail ? 'mail' : turn.Role === 'user' ? 'user' : 'assistant') + (summary !== null ? ' summary' : ''));
-    if (parsed && (parsed.action === 'inform' || parsed.action === 'yield')) article.classList.toggle('action-' + parsed.action, true);
+    if (parsed && (parsed.action === 'inform' || parsed.action === 'yield' || parsed.action === 'done')) article.classList.toggle('action-' + parsed.action, true);
     if (!parsed || parsed.action !== 'tool') {
       const heading = mail ? (letter ? '✉️ ' + letter.heading : '✉️ Mail') : summary !== null ? '🗜️ Summary' : turn.Role === 'user' ? 'You' : actionHeading(parsed && parsed.action);
       article.append(text('div', heading, 'turn-heading'));

@@ -125,6 +125,18 @@
     color: var(--green);
 }
 
+/* A completed task is the durable result of an instruction: the same quiet green
+   rail as a service report, so "done" reads as an outcome rather than as the
+   message that happened to end the turn. */
+.turn.assistant.action-done {
+    background: var(--inform-bg);
+    border-left: 3px solid var(--green);
+}
+
+.turn.assistant.action-done .turn-heading {
+    color: var(--green);
+}
+
 .turn.assistant.action-yield {
     background: var(--panel);
     border-style: dashed;

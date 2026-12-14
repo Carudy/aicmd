@@ -39,6 +39,19 @@
     overflow-wrap: anywhere;
 }
 
+/* Which build is answering. Quiet and small: it is a fact, not a heading. */
+.brand .version {
+    margin: 2px 0 0;
+    font-size: 11px;
+    text-align: center;
+    color: var(--muted);
+    letter-spacing: 0.4px;
+}
+
+.brand .version[hidden] {
+    display: none;
+}
+
 .brand .identity[hidden] {
     display: none;
 }
