@@ -4,6 +4,17 @@
 // model sees (reasoning, compaction, context notices). Tools and run progress
 // drive the conversation and the run indicator instead of this panel.
 const contextEventTypes = new Set(['output']);
+// The card's heading says what kind of context note this is. The raw event type
+// ("output") described the transport, not the fact: most notes are compactions.
+function noteHeading(type, data) {
+  if (type === 'output') {
+    const text = typeof data === 'string' ? data : JSON.stringify(data ?? '');
+    if (/compact/i.test(text)) return 'Compaction';
+    if (/^project instructions:/i.test(text)) return 'Project instructions';
+    return 'Note';
+  }
+  return type.replaceAll('_', ' ');
+}
 function activity(event) {
   const type = event.type, data = event.data;
   // Phased snapshots are authoritative even when event output is stale.
@@ -29,8 +40,9 @@ function activity(event) {
     const streaming = ['tool_output','output'].includes(type);
     if (!streaming || liveType !== type || !liveCard) {
       liveCard = text('article', '', 'activity-card');
-      liveCard.append(text('div', type.replaceAll('_', ' '), 'card-heading'), text('pre', ''));
+      liveCard.append(text('div', noteHeading(type, data), 'card-heading'), text('pre', ''));
       $('live-progress').append(liveCard); liveText = ''; liveType = type;
+      $('notes-widget').hidden = false;
       while ($('live-progress').children.length > activityLimit) $('live-progress').firstElementChild.remove();
     }
     liveText = (liveText + (typeof data === 'string' ? data : JSON.stringify(data, null, 2))).slice(-liveTextLimit);

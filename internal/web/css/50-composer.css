@@ -7,11 +7,12 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    /* Top-left of the composer, larger than the text it folds. */
+    /* Top-left of the composer, matched to the reasoning block's disclosure
+       marker so the two carets read as the same control. */
     align-self: flex-start;
     flex: 0 0 auto;
     padding: 0 6px;
-    font-size: 16px;
+    font-size: 18px;
     line-height: 1.2;
     color: var(--muted);
     background: none;

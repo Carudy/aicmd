@@ -454,10 +454,17 @@
                             Compress now
                         </button>
                     </div>
-                    <!-- Reasoning sits right under the compress controls: it is the
-                         model's scratchpad, newest first, and the context events feed
-                         follows it. A finished block's summary is only its clock; the
-                         widget heading already says what the list is. -->
+                    <!-- Context notes sit above the reasoning log: both are lifecycle
+                         facts about the prompt, and the scratchpad fills whatever height
+                         is left down to the bottom of the panel. -->
+                    <section id="notes-widget" class="notes-widget" aria-label="Context notes" hidden>
+                        <div class="notes-head">
+                            <span>Notes</span>
+                        </div>
+                        <div id="events" role="log" aria-label="Context notes">
+                            <div id="live-progress"></div>
+                        </div>
+                    </section>
                     <section id="reasoning-widget" class="reasoning-widget" aria-label="Reasoning" hidden>
                         <div id="reasoning-head" class="reasoning-head">
                             <span>Reasoning</span>
@@ -469,9 +476,6 @@
                         </details>
                         <div id="reasoning-log" class="reasoning-log" hidden></div>
                     </section>
-                    <div id="events" role="log" aria-label="Context events">
-                        <div id="live-progress"></div>
-                    </div>
                 </div>
                 <div id="log-pane" class="log-pane" role="log" aria-label="Host diagnostics">
                     <p id="diagnostics-empty" class="muted">

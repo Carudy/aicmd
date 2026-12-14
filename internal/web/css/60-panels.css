@@ -1,30 +1,38 @@
 /* 60 panels — overlays, animation, the container query, and the phone layout */
-/* ── Reasoning (context-panel sub-widget) ─────────────────── */
-/* The model's scratchpad lives in the context panel, like the session list: a
-   bounded box of newest-first blocks, with the block still streaming on top. It
-   is not part of the transcript, so it no longer pushes answers down. */
-.reasoning-widget {
+/* ── Context widgets (reasoning and notes) ────────────────── */
+/* Both are surfaces a shade off the panel, like the session list: the prompt's
+   lifecycle notes on top, the model's scratchpad beneath it filling the rest of
+   the panel down to the bottom edge. */
+.reasoning-widget,
+.notes-widget {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    /* Fills the rest of the context panel down to the bottom edge: the panel is a
-       flex column, so the widget takes what the fixed parts leave. When the events
-       feed is also showing it gets the larger share of the remainder. */
-    flex: 2 1 0;
     min-height: 0;
-    max-height: 60%;
-    /* It belongs right under the compress controls, not under the events feed:
-       a small gap, not the panel's standing section margin. */
-    margin: 4px 16px 8px;
-    padding-top: 8px;
-    border-top: 1px solid var(--border);
+    margin: 0 12px;
+    padding: 8px;
+    border-radius: 10px;
+    background: var(--soft);
 }
 
-.reasoning-widget[hidden] {
+.reasoning-widget {
+    flex: 1 1 auto;
+    margin-bottom: 12px;
+}
+
+.notes-widget {
+    flex: 0 1 auto;
+    max-height: 35%;
+    margin-bottom: 2px;
+}
+
+.reasoning-widget[hidden],
+.notes-widget[hidden] {
     display: none;
 }
 
-.reasoning-head {
+.reasoning-head,
+.notes-head {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
@@ -35,7 +43,8 @@
     padding: 0 2px;
 }
 
-.reasoning-log {
+.reasoning-log,
+#events {
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -45,15 +54,23 @@
     overscroll-behavior: contain;
 }
 
+#live-progress {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
 .reasoning-log[hidden] {
     display: none;
 }
 
 .reasoning-card,
-.reasoning-block {
-    border: 1px dashed var(--border);
-    border-radius: 10px;
-    background: var(--soft);
+.reasoning-block,
+.activity-card {
+    margin: 0;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--panel);
     color: var(--muted);
     font-size: 12px;
     overflow: hidden;
@@ -66,11 +83,36 @@
 
 .reasoning-card summary,
 .reasoning-block summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     cursor: pointer;
-    padding: 6px 10px;
+    padding: 4px 8px;
     font-size: 12px;
+    line-height: 1.4;
     color: var(--muted);
     user-select: none;
+    list-style: none;
+}
+
+.reasoning-card summary::-webkit-details-marker,
+.reasoning-block summary::-webkit-details-marker {
+    display: none;
+}
+
+.reasoning-card summary::before,
+.reasoning-block summary::before {
+    content: '▸';
+    flex: 0 0 auto;
+    font-size: 18px;
+    line-height: 1;
+    color: var(--muted);
+    transition: transform 0.15s;
+}
+
+.reasoning-card[open] summary::before,
+.reasoning-block[open] summary::before {
+    transform: rotate(90deg);
 }
 
 .reasoning-card[open] summary,
@@ -89,6 +131,9 @@
     overscroll-behavior: contain;
     font-size: 12px;
     color: var(--muted);
+    background: transparent;
+    border: 0;
+    border-radius: 0;
 }
 
 /* The streaming block is the one being written, so it gets more room than a
@@ -99,15 +144,40 @@
 
 #reasoning-preview .reasoning-clock,
 .reasoning-block .reasoning-clock {
-    /* A finished block's summary is the clock alone: push it to the right edge
-       with a small inset from the disclosure marker. */
-    display: block;
-    text-align: right;
-    padding-right: 2px;
+    /* The summary is one row: the disclosure marker, then the clock pushed to the
+       right edge on the same baseline. */
+    margin-left: auto;
     font-size: 10px;
     font-variant-numeric: tabular-nums;
     color: var(--muted);
     opacity: 0.8;
+}
+
+.activity-card {
+    padding: 0;
+}
+
+.activity-card .card-heading {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding: 4px 10px 0;
+    color: var(--muted);
+}
+
+.activity-card pre {
+    max-height: 200px;
+    font-size: 12px;
+    padding: 4px 10px 8px;
+    margin: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+}
+
+.activity-card .prose {
+    max-height: 200px;
+    overflow: auto;
 }
 
 /* ── Activity panel ────────────────────────────────────────── */
@@ -150,16 +220,6 @@
 #context-pane > p,
 #context-pane > .context-usage {
     margin: 0 16px;
-}
-
-/* The figure stays put; the context feed scrolls under it. */
-#context-pane #events {
-    /* Grows to fill the panel when the reasoning widget is hidden; shares the rest
-       with it when shown (the widget asks for twice the share). */
-    flex: 1 1 0;
-    min-height: 0;
-    overflow: auto;
-    padding: 0 16px 12px;
 }
 
 /* Logs is the browser counterpart of `pai serve --debug-log`: one timestamped
@@ -531,40 +591,6 @@
     cursor: pointer;
     font-size: 11px;
     color: var(--muted);
-}
-
-#events {
-    flex: 1 1 0;
-    min-height: 0;
-    overflow: auto;
-    overscroll-behavior: contain;
-    padding: 16px;
-}
-
-.activity-card {
-    padding: 8px 10px;
-    border-radius: 8px;
-    margin-bottom: 6px;
-    font-size: 11px;
-    line-height: 1.5;
-    overflow-wrap: anywhere;
-}
-
-.activity-card .card-heading {
-    font-size: 10px;
-    margin-bottom: 2px;
-}
-
-.activity-card pre {
-    max-height: 200px;
-    font-size: 11px;
-    padding: 8px;
-    margin: 4px 0 0;
-}
-
-.activity-card .prose {
-    max-height: 200px;
-    overflow: auto;
 }
 
 /* ── Overlays ──────────────────────────────────────────────── */

@@ -10,7 +10,7 @@ async function select(name, cwd, replaceURL = false) {
   liveCard = null; liveType = ''; liveText = '';
   serviceView = null; serviceError = ''; focusTrace = ''; paintService();
   closeServiceEdit();
-  $('history').replaceChildren(); clearPending(); $('live-progress').replaceChildren(); $('error').textContent = '';
+  $('history').replaceChildren(); clearPending(); $('live-progress').replaceChildren(); $('notes-widget').hidden = true; $('error').textContent = '';
   updateJumpButtons();
   $('conversation').scrollTop = 0; autoScroll = false; lastScrollTop = 0; followTail = true; controls();
   loadTrustAll();
@@ -225,7 +225,7 @@ function clearWorkspace() {
   liveCard = null; liveType = ''; liveText = ''; historyOffset = 0; historyTotal = 0; followTail = true;
   sessionBusy = false; liveModel = ''; modelDirty = false; roleDirty = false; cwdDirty = false; reasoningDirty = false; modelBlocked = false;
   $('trust-all').checked = false;
-  $('history').replaceChildren(); clearPending(); $('live-progress').replaceChildren(); $('error').textContent = '';
+  $('history').replaceChildren(); clearPending(); $('live-progress').replaceChildren(); $('notes-widget').hidden = true; $('error').textContent = '';
   clearReasoning(); clearReasoningLog(); contextEstimate = null; usageSnapshot({});
   reasoningMetadata('');
   compactAfterMetadata(0, false);

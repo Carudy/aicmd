@@ -381,6 +381,10 @@ page.run("$('live-progress').replaceChildren(); liveCard=null; liveText=''; live
 assert.equal(page.get('live-progress').children.length, 1, 'consecutive output coalesces into one card');
 assert.equal(page.get('live-progress').lastElementChild.lastElementChild.textContent.length, 16000, 'streamed text is capped');
 assert.ok(page.get('live-progress').lastElementChild.textContent.endsWith('tail'), 'stream chunks coalesce');
+assert.equal(page.get('notes-widget').hidden, false, 'a context note reveals the notes widget');
+assert.equal(page.get('live-progress').lastElementChild.firstElementChild.textContent, 'Note', 'an ordinary output is labelled as a note');
+page.run("$('live-progress').replaceChildren(); liveCard=null; liveText=''; liveType=''; activity({type:'output',data:'compacted older turns into a summary'})");
+assert.equal(page.get('live-progress').lastElementChild.firstElementChild.textContent, 'Compaction', 'a compaction note is labelled Compaction');
 page.run("activity({type:'notice',data:'trusted from now on: /srv'}); toast('b'); toast('c')");
 assert.equal(page.run('toastHost.children.length'), 3, 'toasts are bounded');
 assert.equal(page.run("toastHost.firstElementChild.className"), 'toast');

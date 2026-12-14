@@ -1197,7 +1197,7 @@ func TestPageLayoutNesting(t *testing.T) {
 		"to-bottom": "conversation-wrapper", "session-role": "role-fieldset",
 		"session-title-row": "header", "token-usage": "status-row", "state": "status-row",
 		"toggle-config": "session-title-row", "context-pane": "activity", "context-usage": "context-pane", "context-detail": "context-usage", "compress-now": "context-usage",
-		"activity-tabs": "header", "events": "context-pane", "log-pane": "activity", "diagnostics": "log-pane", "diagnostics-empty": "log-pane",
+		"activity-tabs": "header", "notes-widget": "context-pane", "events": "notes-widget", "live-progress": "events", "log-pane": "activity", "diagnostics": "log-pane", "diagnostics-empty": "log-pane",
 		"service-queue-box": "service-body", "service-queue": "service-queue-box",
 	} {
 		if parents[child] != parent {
