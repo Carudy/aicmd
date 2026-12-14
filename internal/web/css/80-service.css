@@ -124,7 +124,9 @@
     cursor: pointer;
     padding: 6px 0;
     font-size: 12px;
-    color: var(--muted);
+    /* Ink, not muted: this is the one control that changes what the form creates,
+       and 12px at --muted is below the 4.5:1 a reader needs in the dark theme. */
+    color: var(--ink);
 }
 
 .create-resident > summary::marker {

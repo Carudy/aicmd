@@ -239,6 +239,7 @@ async function sessions(reset = false) {
   sessionOffset += (page.sessions || []).length; $('more-sessions').hidden = sessionOffset >= page.total;
   // One list holds both kinds. A service row carries a second line with its state
   // and next wake; a chat row is just its name.
-  $('sessions-status').textContent = sessionOffset ? '' : 'No saved sessions yet. Create one above.';
+  $('sessions-status').textContent = sessionOffset ? '' : 'No saved sessions yet. Use + New session to create one.';
+  if (!sessionOffset) $('sessions-status').scrollIntoView?.({block: 'nearest'});
   return page.sessions || [];
 }

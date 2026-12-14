@@ -185,7 +185,14 @@ function selectedRole() {
   return chosen ? chosen.value : '';
 }
 function setSelectedRole(role) {
-  for (const option of $('session-role').children) if (option.children[0]) option.children[0].checked = option.children[0].value === role;
+  if (!role) return;
+  const group = $('session-role');
+  const known = [...group.children].some(option => option.children[0] && option.children[0].value === role);
+  // A role that came from a manifest may not be one of the configured roles. It is
+  // still the role the session will be created with, so the grid has to show it:
+  // leaving every radio unselected made the form claim a choice it was not making.
+  if (!known) group.append(roleChoice(role));
+  for (const option of group.children) if (option.children[0]) option.children[0].checked = option.children[0].value === role;
 }
 async function roles() {
   const data = await api('roles');

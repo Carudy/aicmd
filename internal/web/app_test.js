@@ -1843,6 +1843,11 @@ async function verifyServiceMode() {
   assert.equal(p.get('create-service-form-panel').hidden, false);
   assert.equal(p.run('serviceEditors.create.draft.watchers[0].name'), 'probe', 'the raw TOML populated the form');
   assert.equal(p.run('selectedRole()'), 'latex', 'a role from the manifest is pushed into the shared grid');
+  // A role the manifest names but the configuration does not must still be shown:
+  // otherwise every radio is unselected and the form claims a choice it is not
+  // making, while the request carries the manifest's role.
+  p.run("$('session-role').replaceChildren(); serviceEditors.create.draft.role='bespoke'; paintServiceEditor(serviceEditors.create)");
+  assert.equal(p.run('selectedRole()'), 'bespoke', 'an off-list manifest role is added to the grid, not dropped');
 
   p.run('closeCreate()');
   assert.equal(p.get('create-panel').hidden, true);
