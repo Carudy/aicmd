@@ -180,8 +180,11 @@ function renderReasoningLog() {
   for (const entry of reasoningLog) {
     const block = document.createElement('details');
     block.className = 'reasoning-block';
+    block.title = 'Reasoning at ' + formatClock(entry.at);
+    // The widget heading already says "Reasoning"; the summary is only the clock,
+    // set to the right so a scan down the list reads the times.
     const summary = text('summary', '', 'reasoning-summary');
-    summary.append(text('span', 'Reasoning'), text('span', formatClock(entry.at), 'reasoning-clock'));
+    summary.append(text('span', formatClock(entry.at), 'reasoning-clock'));
     block.append(summary, text('pre', entry.text));
     host.append(block);
   }

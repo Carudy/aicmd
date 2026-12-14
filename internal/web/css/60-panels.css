@@ -13,7 +13,9 @@
     flex: 2 1 0;
     min-height: 0;
     max-height: 60%;
-    margin: 8px 16px 12px;
+    /* It belongs right under the compress controls, not under the events feed:
+       a small gap, not the panel's standing section margin. */
+    margin: 4px 16px 8px;
     padding-top: 8px;
     border-top: 1px solid var(--border);
 }
@@ -97,7 +99,11 @@
 
 #reasoning-preview .reasoning-clock,
 .reasoning-block .reasoning-clock {
-    margin-left: auto;
+    /* A finished block's summary is the clock alone: push it to the right edge
+       with a small inset from the disclosure marker. */
+    display: block;
+    text-align: right;
+    padding-right: 2px;
     font-size: 10px;
     font-variant-numeric: tabular-nums;
     color: var(--muted);
