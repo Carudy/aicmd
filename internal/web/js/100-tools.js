@@ -256,12 +256,14 @@ function renderTurns(turns) {
       article.append(text('div', heading, 'turn-heading'));
     }
     // Only a plain user instruction is a rewind point; ask-answers and tool
-    // results share the user role but are not instructions.
+    // results share the user role but are not instructions. The control edits in
+    // place rather than throwing a modal: branching is a small edit, and a
+    // confirm dialog asked for a decision before showing what would be changed.
     if (turn.Role === 'user' && turn.Kind === 'input') {
-      const button = text('button', '↩ from here', 'rewind');
+      const button = text('button', '✍️', 'rewind');
       button.type = 'button';
-      button.title = 'Rewind the conversation to before this instruction';
-      button.onclick = () => rewind(historyOffset + i, turn.Content);
+      button.title = 'Edit and resend this instruction (later turns are dropped)';
+      button.onclick = () => openTurnEditor(article, historyOffset + i, turn.Content);
       article.append(button);
     }
     // Essential is a per-turn, revocable flag: an essential turn is never elided and
@@ -270,7 +272,7 @@ function renderTurns(turns) {
     if (turn.Seq) {
       const essential = text('button', turn.essential ? '★ Essential' : '☆ Essential', 'essential-toggle' + (turn.essential ? ' on' : ''));
       essential.type = 'button';
-      essential.style.right = (turn.Role === 'user' && turn.Kind === 'input') ? '94px' : '10px';
+      essential.style.right = (turn.Role === 'user' && turn.Kind === 'input') ? '44px' : '10px';
       essential.title = turn.essential ? 'Essential — never elided; the summary keeps it. Click to revoke.'
         : 'Mark essential: never elided; the summary keeps its content';
       essential.onclick = () => setEssential(turn.Seq, !turn.essential);

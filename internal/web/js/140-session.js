@@ -99,42 +99,72 @@ async function onPopState() {
     await select(route.name, meta.cwd, true);
   } catch (e) { error(e); }
 }
-// Ask whether to snapshot the dropped turns before rewinding. Resolves to true
-// (backup), false (plain truncate), or null (cancelled).
-function rewindChoice(dropped) {
-  return new Promise(resolve => {
-    const box = text('div', '', 'rewind-confirm');
-    box.append(
-      text('p', `Rewind to here? ${dropped} later turn${dropped === 1 ? '' : 's'} will be dropped.`),
-      text('p', 'Keep a backup session of the dropped turns?', 'rewind-note'),
-    );
-    const backup = text('button', 'Rewind + backup', 'primary'), plain = text('button', 'Rewind', 'secondary'), cancel = text('button', 'Cancel', 'caution');
-    backup.type = plain.type = cancel.type = 'button';
-    const close = value => { box.remove(); resolve(value); };
-    backup.onclick = () => close(true);
-    plain.onclick = () => close(false);
-    cancel.onclick = () => close(null);
-    box.append(backup, plain, cancel);
-    document.body.append(box);
-  });
-}
 // Rewind to just before the user instruction at persisted index. With a backup
 // the dropped turns stay restorable from a rolling session; without, they are
-// simply removed.
-async function rewind(index, content) {
+// simply removed. History is reloaded here; the caller decides what to send next.
+async function rewindTo(index, backup) {
   if (!selected || sessionBusy) return;
-  const backup = await rewindChoice(historyTotal - index);
-  if (backup === null) return;
   const name = selected;
-  try {
-    await api('rewind', {name, keep: index, backup});
-    if (selected !== name) return;
-    $('message').value = content || '';
-    controls();
-    await loadSnapshot();
-    await refreshHistory();
-    sessions(true).catch(error);
-  } catch (e) { error(e); }
+  await api('rewind', {name, keep: index, backup});
+  if (selected !== name) return;
+  await loadSnapshot();
+  await refreshHistory();
+  sessions(true).catch(error);
+}
+// Inline editor for a user instruction. Rewinding is part of branching — the
+// later turns were written against the original wording, so keeping them would
+// produce a transcript that never happened — so the card asks for the new text
+// and sends it, instead of a modal that asks for a decision before the reader has
+// seen what will change.
+async function openTurnEditor(article, index, content) {
+  if (!selected || sessionBusy) return;
+  const editorIn = () => [...article.children].find(node => node.className && node.className.includes('turn-editor'));
+  const existing = editorIn();
+  if (existing) { existing.children[0].focus(); return; }
+  const box = text('div', '', 'turn-editor');
+  const area = document.createElement('textarea');
+  area.className = 'turn-editor-input';
+  area.value = content || '';
+  area.rows = Math.min(12, Math.max(3, area.value.split('\n').length + 1));
+  area.spellcheck = false;
+  area.setAttribute('aria-label', 'Edit this instruction');
+  const actions = text('div', '', 'turn-editor-actions');
+  const send = text('button', 'Send', 'primary');
+  const sendBackup = text('button', 'Send + backup', 'secondary');
+  const cancel = text('button', 'Cancel', 'caution');
+  for (const b of [send, sendBackup, cancel]) b.type = 'button';
+  send.title = 'Rewind to before this instruction and send the edited text';
+  sendBackup.title = 'Same, and keep the dropped turns restorable';
+  cancel.title = 'Close the editor without changing anything';
+  actions.append(send, sendBackup, cancel);
+  box.append(area, actions);
+  article.append(box);
+  area.focus();
+  area.setSelectionRange(area.value.length, area.value.length);
+  const close = () => box.remove();
+  cancel.onclick = close;
+  const submit = async (backup) => {
+    const next = area.value.trim();
+    if (!next) { area.focus(); return; }
+    send.disabled = sendBackup.disabled = true;
+    try {
+      await rewindTo(index, backup);
+      if (selected) await action('send', next);
+      close();
+    } catch (e) {
+      // The rewind may already have landed: keep the editor open with the typed
+      // text so a retry is one click, and let the error toast explain.
+      error(e);
+      send.disabled = sendBackup.disabled = false;
+    }
+  };
+  send.onclick = () => submit(false);
+  sendBackup.onclick = () => submit(true);
+  // The conventions of every chat box: Meta/Ctrl+Enter sends, Escape cancels.
+  area.onkeydown = (e) => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submit(false); }
+    if (e.key === 'Escape') { e.preventDefault(); close(); }
+  };
 }
 // Compaction folds the user turns older than keep_turns into one summary, so a
 // session whose turns all still fit inside that window has nothing to do. A

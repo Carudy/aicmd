@@ -182,6 +182,66 @@
     opacity: 1;
 }
 
+/* Inline edit: an instruction opens into a textarea with its own actions. */
+.turn-editor {
+    margin: 12px 0 4px;
+    padding: 12px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+}
+
+.turn-editor-input {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 3em;
+    padding: 8px 10px;
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--ink);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    resize: vertical;
+}
+
+.turn-editor-input:focus {
+    outline: 2px solid var(--link-border);
+    outline-offset: 1px;
+}
+
+.turn-editor-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    margin-top: 8px;
+}
+
+.turn-editor-actions button {
+    font-size: 12px;
+    padding: 5px 12px;
+    border-radius: 7px;
+}
+
+.turn-editor-actions .primary {
+    background: var(--link-bg);
+    color: var(--link-ink);
+    border: 1px solid var(--link-border);
+}
+
+.turn-editor-actions .caution {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+}
+
+.turn-editor-actions button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
 .turn-heading,
 .card-heading {
     display: flex;

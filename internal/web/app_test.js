@@ -41,6 +41,10 @@ class Element {
   replaceChildren(...nodes) { this._text = ''; this.children = []; this.append(...nodes); }
   setAttribute(key, value) { this.attributes[key] = value; }
   focus() { this.focused = true; }
+  // A real textarea supports placing the caret; the double has no selection, so it
+  // records the call and leaves the value alone. Code that seeds an editor with the
+  // caret at the end must not depend on which of the two it is running in.
+  setSelectionRange(start, end) { this.selection = [start, end]; }
   remove() { this.parent.children.splice(this.parent.children.indexOf(this), 1); }
   // The platform's dialog methods. The double cannot trap focus or paint a
   // backdrop, so it mirrors the one piece of state the UI reads: open. `onclose`
@@ -1134,18 +1138,31 @@ async function verifyRewind() {
   const p = browser();
   // The page's VM has no fixture helper, so the projected turn is passed in
   // already shaped the way a served history carries it.
-  p.run("selected='one'; historyTotal=9; historyOffset=2; sessionBusy=false; durable=[{Role:'user',Kind:'input',Content:'do x'},{" + JSON.stringify(historyTurn({Role:'assistant',Kind:'output',Content:JSON.stringify({action:'done',payload:'ok'})})).slice(1, -1) + "}]; api=async(path,body)=>{globalThis.rewound=[path,body];return {ok:true};}; loadSnapshot=async()=>{}; refreshHistory=async()=>{}; sessions=async()=>{}; renderTurns(durable)");
+  p.run("selected='one'; historyTotal=9; historyOffset=2; sessionBusy=false; durable=[{Role:'user',Kind:'input',Content:'do x'},{" + JSON.stringify(historyTurn({Role:'assistant',Kind:'output',Content:JSON.stringify({action:'done',payload:'ok'})})).slice(1, -1) + "}]; api=async(path,body)=>{globalThis.calls=(globalThis.calls||[]).concat([[path,body]]);return {ok:true};}; loadSnapshot=async()=>{}; refreshHistory=async()=>{}; sessions=async()=>{}; renderTurns(durable)");
   const button = p.get('history').children[0].children.find(node => node.className === 'rewind');
-  assert.ok(button, 'a user input card offers a rewind button');
-  const pending = button.onclick();
-  assert.ok(p.run("document.body.children.find(node => node.className === 'rewind-confirm')"), 'rewind asks whether to keep a backup');
-  p.run("document.body.children.find(node => node.className === 'rewind-confirm').children.filter(node => node.tag === 'button')[0].onclick()");
-  await pending;
-  assert.equal(p.run('rewound[0]'), 'rewind');
-  assert.equal(p.run('rewound[1].name'), 'one');
-  assert.equal(p.run('rewound[1].keep'), 2, 'rewind posts the persisted turn index');
-  assert.equal(p.run('rewound[1].backup'), true, 'the backup choice is sent');
-  assert.equal(p.get('message').value, 'do x', 'the instruction returns to the composer');
+  assert.ok(button, 'a user input card offers an edit button');
+  button.onclick();
+  const editorOf = () => p.get('history').children[0].children.find(node => node.className === 'turn-editor');
+  assert.ok(editorOf(), 'the card opens an editor in place instead of a modal');
+  assert.equal(editorOf().children[0].value, 'do x', 'the editor is seeded with the instruction');
+  const [send, sendBackup, cancel] = editorOf().children[1].children;
+  assert.equal(send.textContent, 'Send', 'the editor sends');
+  assert.equal(sendBackup.textContent, 'Send + backup', 'and can keep the dropped turns');
+  cancel.onclick();
+  assert.equal(editorOf(), undefined, 'Cancel closes it');
+
+  // Send rewinds to the persisted index and then sends the edited text: the later
+  // turns were written against the old wording, so keeping them would leave a
+  // transcript that never happened.
+  button.onclick();
+  editorOf().children[0].value = 'do y';
+  await editorOf().children[1].children[0].onclick();
+  // A VM array and a host array are different realms, so compare through JSON, as
+  // the create test does.
+  assert.deepEqual(JSON.parse(p.run('JSON.stringify(calls)')).map(c => c[0]), ['rewind', 'send'], 'rewind then send');
+  assert.equal(p.run('calls[0][1].keep'), 2, 'rewind posts the persisted turn index');
+  assert.equal(p.run('calls[0][1].backup'), false, 'Send does not keep a backup');
+  assert.equal(p.run('calls[1][1].text'), 'do y', 'the edited text is sent');
 }
 // Role change and rename are manager operations gated on an idle worker.
 async function verifyRole() {

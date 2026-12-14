@@ -542,35 +542,6 @@
     cursor: pointer;
 }
 
-/* Rewind confirmation: a small centered card offering backup vs a plain
-   truncate (and cancel). */
-.rewind-confirm {
-    position: fixed;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    z-index: 20;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    max-width: min(420px, 90vw);
-    padding: 16px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    box-shadow: 0 12px 40px #0006;
-}
-
-.rewind-confirm p {
-    flex: 1 1 100%;
-}
-
-.rewind-confirm .rewind-note {
-    color: var(--muted);
-    font-size: 12px;
-}
-
 #login {
     max-width: 360px;
     margin: 15vh auto;
