@@ -860,6 +860,11 @@ assert.equal(phone.run("localStorage.getItem('pai.composer-collapsed')"), '0', '
 const wide = browser();
 assert.equal(wide.run('phoneLayout()'), false);
 assert.equal(wide.get('composer-trust').hidden, false, 'a wide screen keeps the composer open');
+wide.run('applyComposerCollapsed(true)');
+assert.equal(wide.get('composer-trust').hidden, true, 'and can fold the optional controls too');
+assert.equal(wide.run("localStorage.getItem('pai.composer-collapsed')"), '1', 'the fold is remembered');
+wide.run('applyComposerCollapsed(false)');
+assert.equal(wide.get('send').hidden, false, 'send never folds at either width');
 assert.equal(wide.run('configOpen()'), false, 'the settings card is closed until asked for, at every width');
 
 // On a wide screen the same header buttons fold the side columns, so the

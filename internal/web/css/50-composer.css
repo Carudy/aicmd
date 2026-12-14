@@ -1,10 +1,13 @@
 /* 50 composer — the composer, reasoning preview, activity log, and context inspector */
 /* ── Composer ──────────────────────────────────────────────── */
 
-/* Shown only on a phone (the media query turns it on): a wide dock is one thin row
-   and has nothing to fold. */
+/* The fold control is shown at every width now, because what it folds is optional
+   chrome at every width. */
 .composer-options {
-    display: none;
+    /* Visible at every width: the fold is a preference, and a preference with no
+       control is a trap — folding on a phone and then widening the window would
+       leave the switches hidden with nothing to bring them back. */
+    display: inline-flex;
     align-items: center;
     gap: 6px;
     align-self: flex-start;

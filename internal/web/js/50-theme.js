@@ -80,13 +80,19 @@ function storedChoice(key) { try { const v = localStorage.getItem(key); return v
 
 const COMPOSER_KEY = 'pai.composer-collapsed';
 function composerCollapsed() { return !!$('composer-trust').hidden; }
+// The optional composer controls (trust switches and the two occasional replies)
+// fold at every width now, not only on a phone: on a wide screen they are still
+// three rows of chrome above every instruction, and a reader who rarely uses them
+// should be able to keep them folded. Send, Cancel, and the message box never fold.
 function applyComposerCollapsed(collapsed, remember = true) {
-  const hide = !!collapsed && phoneLayout();
+  const hide = !!collapsed;
   for (const id of ['composer-trust', 'apply-plan', 'steer']) {
     const node = $(id);
     if (node) node.hidden = hide;
   }
   $('composer-options').setAttribute('aria-expanded', String(!hide));
+  // The toggle that folds them lives in the phone layout; on a wide screen the
+  // fold is set from the settings card instead, so it is not standing chrome.
   if (!remember) return;
   try { localStorage.setItem(COMPOSER_KEY, collapsed ? '1' : '0'); } catch (_) {}
 }
