@@ -2107,19 +2107,41 @@ async function verifySessionStateRefresh() {
   const p = browser();
   p.run("globalThis.sessionCalls=0");
   p.run("api = async () => { sessionCalls++; return {total:1,sessions:[{name:'river',mode:'service',state:'suspended',next_wake:'2026-11-04T16:00:00Z'}]}; }");
+  // The selected row carries the full line (state and next wake); an unselected
+  // one carries the same word as a pill on the name line.
+  p.run("selected='river'");
   await p.run('sessions(true)');
   const row = p.get('sessions').children[0];
   const line = row.children[2];
   assert.match(line.textContent, /^Idle · next /, 'the persisted state paints as idle');
   assert.equal(line.dataset.state, 'suspended');
+  p.run("selected=''; sessions(true)");
+  await p.run('sessions(true)');
+  const compact = p.get('sessions').children[0];
+  assert.equal(compact.children.length, 2, 'an unselected row is name and delete only, one line');
+  const pill = compact.children[0].children.find(node => node.className === 'session-pill');
+  assert.equal(pill.textContent, 'Idle', 'the same word rides on the name line');
+  assert.equal(pill.dataset.state, 'suspended');
 
-  // The worker reports busy; the next refresh updates only this line.
+  // The worker reports busy; the next refresh updates only the state, whichever
+  // form it is showing, and the list is not rebuilt.
+  p.run("selected='river'");
+  await p.run('sessions(true)');
+  const selectedRow = p.get('sessions').children[0];
+  const selectedLine = selectedRow.children[2];
   p.run("api = async () => ({total:1,sessions:[{name:'river',mode:'service',state:'busy',next_wake:null}]})");
   await p.run('refreshSessionStates()');
-  assert.equal(line.textContent, 'Working', 'a live busy state replaces the persisted one');
-  assert.equal(line.dataset.state, 'busy');
+  assert.equal(selectedLine.textContent, 'Working', 'a live busy state replaces the persisted one');
+  assert.equal(selectedLine.dataset.state, 'busy');
   assert.equal(p.get('sessions').children.length, 1, 'the list is not rebuilt');
   assert.equal(p.run('sessionStateLine({state:"parked"}).text'), 'Parked', 'the shared label is used both ways');
+
+  // An unselected row's pill gets the same live update.
+  p.run("selected=''; sessions(true)");
+  await p.run('sessions(true)');
+  await p.run('refreshSessionStates()');
+  const livePill = p.get('sessions').children[0].children[0].children.find(node => node.className === 'session-pill');
+  assert.equal(livePill.textContent, 'Working', 'the pill follows the live state too');
 }
 
 // The timeline is bounded: the view carries the newest rows, and "show more" asks

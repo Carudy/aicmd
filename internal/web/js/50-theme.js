@@ -302,6 +302,13 @@ function sessionStateLine(meta) {
   }
   return {text, title, state: String(meta.state || 'stored')};
 }
+// An unselected service row carries the same word the selected row does, in a pill
+// beside the name: one vocabulary (serviceStateLabel) in both places, never a
+// second translation that could disagree with the panel.
+function shortSessionState(meta) {
+  if (meta.mode !== 'service') return '';
+  return serviceStateLabel(meta.state);
+}
 // The store keeps the state an activation ended in, so a live "Working" never
 // reaches the sidebar from a rebuild alone. The host log says when that can have
 // changed (an activation starting or ending, a service starting or stopping), so
@@ -320,16 +327,28 @@ async function refreshSessionStates() {
   for (const row of $('sessions').children) {
     const meta = byName.get(row.dataset.name);
     if (!meta || meta.mode !== 'service') continue;
-    let line = null;
-    for (const node of row.children) {
-      if (node.className === 'session-state') { line = node; break; }
-    }
-    if (!line) continue;
     const next = sessionStateLine(meta);
-    if (line.textContent === next.text) continue;
-    line.textContent = next.text;
-    line.title = next.title;
-    line.dataset.state = next.state;
+    // The selected row has the full second line; an unselected one has a pill on
+    // the name line. Both carry the same word, so a live change updates whichever
+    // is showing without rebuilding the list.
+    let target = null, pill = false;
+    for (const node of row.children) {
+      if (node.className === 'session-state') { target = node; break; }
+    }
+    if (!target) {
+      for (const node of row.children) {
+        if (!node.children) continue;
+        for (const inner of node.children) {
+          if (inner.className === 'session-pill') { target = inner; pill = true; break; }
+        }
+        if (target) break;
+      }
+    }
+    if (!target) continue;
+    const want = pill ? shortSessionState(meta) : next.text;
+    if (target.textContent !== want) target.textContent = want;
+    target.title = next.title;
+    target.dataset.state = next.state;
   }
 }
 async function sessions(reset = false) {
@@ -358,12 +377,24 @@ async function sessions(reset = false) {
     row.append(remove);
     if (meta.mode === 'service') {
       // Two lines in a narrow column: name on top, then state and the next wake
-      // in one muted line. The short vocabulary matches the header.
+      // in one muted line. The short vocabulary matches the header. An unselected
+      // row puts only a one-word state pill beside the name; the full second line
+      // is for the selected row, which has room for it.
       const line = sessionStateLine(meta);
-      const state = text('span', line.text, 'session-state');
-      state.dataset.state = line.state;
-      state.title = line.title;
-      row.append(state);
+      if (meta.name === selected) {
+        const state = text('span', line.text, 'session-state');
+        state.dataset.state = line.state;
+        state.title = line.title;
+        row.append(state);
+      } else {
+        const short = shortSessionState(meta);
+        if (short) {
+          const pill = text('span', short, 'session-pill');
+          pill.dataset.state = line.state;
+          pill.title = line.title;
+          button.append(pill);
+        }
+      }
     }
     $('sessions').append(row);
   }
