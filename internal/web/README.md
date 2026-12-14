@@ -565,18 +565,27 @@ The session list folds away behind the **Sessions** chevron, remembered in
 identity line is display metadata and the collapse is a per-browser preference,
 so neither becomes session state.
 
-The list has two modes — **Chat** and **Services** — filtered server-side and
-named in the URL: `/dashboard` and `/dashboard/service`. The URL remains the
-only authority, so a reload or bookmark keeps the tab, and a session URL
-(`/session/<name>`) switches the tab to that session's own mode. A service row's
-second line is its state and next wake, and it is live: `/api/sessions` reports a
-prepared worker's state instead of the state the last activation ended in, and a
-host-log line that can change it (an activation starting or ending, a service
-starting or stopping) refreshes just those lines — no polling, and no rebuilding
-the list under a reader who has scrolled. Creating is one
-flow with two forms behind **+ New session**: chat asks for a name, workspace,
-model, reasoning, and role; service asks for a name, optional model/reasoning,
-and a manifest. The service
+The list holds both kinds at once. A service row's second line is its state and
+next wake, and it is live: `/api/sessions` reports a prepared worker's state
+instead of the state the last activation ended in, and a host-log line that can
+change it (an activation starting or ending, a service starting or stopping)
+refreshes just those lines — no polling, and no rebuilding the list under a reader
+who has scrolled.
+
+The session's kind, not a sidebar filter, decides what belongs to it: the service
+panel (state, watchers, queue, manifest) appears for a service however the page was
+reached. `/dashboard` and the older `/dashboard/service` both render this one list,
+so a bookmark from the tabbed sidebar still works. A session URL
+(`/session/<name>`) opens that session; the kind is read from the session itself.
+
+Creating is one form with an optional schedule. It asks for a name, workspace,
+model, reasoning, and role; a collapsed **Run on its own schedule (watchers)**
+section adds a goal and watcher cards. Submitting makes a service exactly when that
+section is open and a goal is written — a service with no goal has nothing to wake
+for — and the button says **Create** or **Create service** before the click. A
+manifest's role is pushed into the shared role grid and an empty service workspace
+falls back to the shared working directory, so the same fact is never asked twice.
+The service
 manifest has two synchronized views: a structured **Form** (goal, role,
 workspace, and watcher cards with add/remove) and raw **TOML**. The Form is the
 default; switching Form → TOML renders the draft, and TOML → Form calls

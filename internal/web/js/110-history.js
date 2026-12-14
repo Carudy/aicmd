@@ -1,10 +1,9 @@
 // 110-history — history pagination and session metadata
 // ── History and session metadata ────────────────────────────
 function sessionMetadata(meta = {}) {
-  // The open session's kind is a fact about the session; the sidebar tab is the
-  // reader's choice. They may disagree, so this records the kind instead of
-  // switching the tab — a periodic history refresh must not yank the reader back
-  // to Chat (or Services).
+  // The open session's kind is a fact about the session, and it decides which
+  // panels belong to it. One list holds both kinds, so a periodic history refresh
+  // records the kind and nothing has to be switched.
   if (typeof meta.mode === 'string' && meta.mode) selectedMode = meta.mode === 'service' ? 'service' : 'chat';
   modelMetadata(meta.model);
   savedCwd = typeof meta.cwd === 'string' ? meta.cwd : '';

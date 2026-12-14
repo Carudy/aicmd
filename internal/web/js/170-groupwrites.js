@@ -6,6 +6,9 @@
 let groupBusy = false;
 let groupServices = [];
 
+// Group members must be resident, because the roster is delivered to a wake. The
+// sidebar shows one list, but the store still records the kind, so asking for the
+// resident ones is still one query parameter; the server enforces the same rule.
 async function loadGroupServices() {
   try {
     const page = await api('sessions?offset=0&limit=100&mode=service');
