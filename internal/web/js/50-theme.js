@@ -368,9 +368,9 @@ async function sessions(reset = false) {
     button.title = meta.name;
     button.setAttribute('aria-current', meta.name === selected ? 'page' : 'false');
     button.onclick = () => select(meta.name, meta.cwd);
-    // A favorite is pinned to the top of the list. The star is the same kind of
-    // corner control as delete: always visible when set, revealed on hover
-    // otherwise, so the row stays one tight line.
+    // A favorite is pinned to the top of the list. It sits on the left, where a
+    // scan down the column reads the stars before the names; delete stays at the
+    // far right, out of the way.
     const star = text('button', meta.starred ? '★' : '☆', 'session-star' + (meta.starred ? ' on' : ''));
     star.type = 'button';
     star.title = meta.starred ? 'Unstar this session' : 'Star this session to pin it to the top';
@@ -382,8 +382,8 @@ async function sessions(reset = false) {
     remove.title = 'Delete this session';
     remove.setAttribute('aria-label', 'Delete session ' + meta.name);
     remove.onclick = event => { event.stopPropagation(); return deleteSession(meta.name); };
-    row.append(button);
     row.append(star);
+    row.append(button);
     row.append(remove);
     if (meta.mode === 'service') {
       // Two lines in a narrow column: name on top, then state and the next wake

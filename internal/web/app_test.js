@@ -1278,9 +1278,9 @@ async function verifySessionList() {
   assert.equal(rows.length, 2, 'each saved session renders a row');
   assert.ok(rows[0].classes.has('selected'), 'the open session row is marked selected');
   assert.ok(!rows[1].classes.has('selected'));
-  assert.deepEqual(rows[0].children.map(node => node.textContent), ['one', '☆', '✕']);
+  assert.deepEqual(rows[0].children.map(node => node.textContent), ['☆', 'one', '✕']);
   assert.equal(rows[0].children[2].title, 'Delete this session');
-  assert.equal(rows[0].children[1].title, 'Star this session to pin it to the top');
+  assert.equal(rows[0].children[0].title, 'Star this session to pin it to the top');
   p.run("globalThis.del=[]; api=async(path,body)=>{del.push([path,body]);return {ok:true};}; sessions=async()=>{}; confirm=()=>false");
   await rows[1].children[2].onclick({stopPropagation(){}});
   assert.equal(p.run('del.length'), 0, 'declining the prompt deletes nothing');
@@ -2131,8 +2131,8 @@ async function verifySessionStateRefresh() {
   p.run("selected=''; sessions(true)");
   await p.run('sessions(true)');
   const compact = p.get('sessions').children[0];
-  assert.equal(compact.children.length, 3, 'an unselected row is name, star and delete, one line');
-  const pill = compact.children[0].children.find(node => node.className === 'session-pill');
+  assert.equal(compact.children.length, 3, 'an unselected row is star, name and delete, one line');
+  const pill = compact.children[1].children.find(node => node.className === 'session-pill');
   assert.equal(pill.textContent, 'Idle', 'the same word rides on the name line');
   assert.equal(pill.dataset.state, 'suspended');
 
@@ -2153,7 +2153,7 @@ async function verifySessionStateRefresh() {
   p.run("selected=''; sessions(true)");
   await p.run('sessions(true)');
   await p.run('refreshSessionStates()');
-  const livePill = p.get('sessions').children[0].children[0].children.find(node => node.className === 'session-pill');
+  const livePill = p.get('sessions').children[0].children[1].children.find(node => node.className === 'session-pill');
   assert.equal(livePill.textContent, 'Working', 'the pill follows the live state too');
 }
 
