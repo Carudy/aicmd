@@ -90,21 +90,25 @@ func (m *Manager) deliverMail(from, to, text string, meta core.MailMeta) (int, e
 			hops, trace, core.MaxMailHops)
 	}
 
+	// The sender need not be known to the manager — the CLI can mail on behalf of
+	// a name it holds, and the membership check tolerates an empty id — but a
+	// recipient has to exist or the event would be addressed to nothing.
 	m.mu.Lock()
-	fromID := m.sessionIDs[from]
+	fromRec, _ := m.residentLocked(from)
 	m.mu.Unlock()
+	fromID := fromRec.id
 
 	if name, ok := strings.CutPrefix(to, "group:"); ok {
 		return m.broadcast(from, fromID, strings.TrimSpace(name), text, trace, hops)
 	}
 
 	m.mu.Lock()
-	id := m.sessionIDs[to]
-	known := m.serviceNames[to]
+	toRec, known := m.residentLocked(to)
 	m.mu.Unlock()
-	if !known || id == "" {
+	if !known || toRec.res == residencyNone || toRec.id == "" {
 		return 0, fmt.Errorf("%q is not a resident session", to)
 	}
+	id := toRec.id
 	if groups, ok := m.backend.(GroupBackend); ok {
 		if err := checkMembership(groups, from, fromID, to, id); err != nil {
 			m.diag(Diagnostic{Session: from, Kind: "mail", Subject: to, Outcome: "refused", Detail: err.Error()})
@@ -308,7 +312,10 @@ func (m *Manager) queueMail(toName string, ev core.Event) error {
 	}
 	ev.ID = eid
 	m.mu.Lock()
-	stopped := m.stoppedServices[toName]
+	stopped := false
+	if r, ok := m.residentLocked(toName); ok {
+		stopped = r.res == residencyStopped
+	}
 	m.mu.Unlock()
 	if stopped {
 		// A stopped session keeps the mail until it starts; StartService

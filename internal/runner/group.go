@@ -191,16 +191,16 @@ func (m *Manager) setGroupRunning(name string, running bool) (int, map[string]st
 		// Only real transitions count, so pressing Start on a running group is not
 		// a burst of immediate probes: StartService registers "due now".
 		m.mu.Lock()
-		known, stopped := m.serviceNames[member.Name], m.stoppedServices[member.Name]
+		r, known := m.residentLocked(member.Name)
 		m.mu.Unlock()
-		if !known {
+		if !known || r.res == residencyNone {
 			if failed == nil {
 				failed = make(map[string]string, len(members))
 			}
 			failed[member.Name] = "not a resident service"
 			continue
 		}
-		if running == !stopped {
+		if running == (r.res != residencyStopped) {
 			continue
 		}
 		if running {

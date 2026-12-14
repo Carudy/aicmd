@@ -282,10 +282,8 @@ func (b *groupTestBackend) MarkTaskEscalated(id string, kind core.TaskStatus, no
 // per episode so a loop cannot turn its own diagnostics into load.
 func TestMailQuarantineStopsAPair(t *testing.T) {
 	m, _ := groupManager(t)
-	m.mu.Lock()
-	m.stoppedServices["lone"] = true
-	m.stoppedServices["solo"] = true
-	m.mu.Unlock()
+	stopResident(m, "lone")
+	stopResident(m, "solo")
 	diags, unsubscribe, err := m.SubscribeDiagnostics()
 	if err != nil {
 		t.Fatal(err)
@@ -338,11 +336,9 @@ func TestMailQuarantineStopsAPair(t *testing.T) {
 func TestBroadcastCountsEveryRecipient(t *testing.T) {
 	m, backend := groupManager(t)
 	backend.seed("hydro", "c1", [][2]string{{"c1", "coord"}, {"h1", "hydro"}, {"m1", "met"}})
-	m.mu.Lock()
 	for _, name := range []string{"coord", "hydro", "met"} {
-		m.stoppedServices[name] = true
+		stopResident(m, name)
 	}
-	m.mu.Unlock()
 
 	// Fill the hydro→met pair with addressed mail, then try one broadcast: it would
 	// push that pair over the limit, so the whole send is refused before anything
@@ -546,12 +542,9 @@ func groupManager(t *testing.T) (*Manager, *groupTestBackend) {
 	}
 	m := New(context.Background(), backend, 4)
 	t.Cleanup(m.Close)
-	m.mu.Lock()
 	for name, id := range identities {
-		m.serviceNames[name] = true
-		m.sessionIDs[name] = id
+		seedResident(m, name, id, false)
 	}
-	m.mu.Unlock()
 	return m, backend
 }
 
@@ -562,11 +555,9 @@ func TestMailRespectsTheGroupBoundary(t *testing.T) {
 	m, backend := groupManager(t)
 	backend.seed("hydro", "c1", [][2]string{{"c1", "coord"}, {"h1", "hydro"}})
 	backend.seed("meteo", "m1", [][2]string{{"m1", "met"}, {"s1", "svc"}})
-	m.mu.Lock()
 	for _, name := range []string{"coord", "hydro", "met", "svc", "lone", "solo"} {
-		m.stoppedServices[name] = true
+		stopResident(m, name)
 	}
-	m.mu.Unlock()
 
 	for _, tc := range []struct{ from, to, wantErr string }{
 		{"coord", "hydro", ""},
@@ -592,10 +583,8 @@ func TestMailRespectsTheGroupBoundary(t *testing.T) {
 func TestGroupAddressBroadcasts(t *testing.T) {
 	m, backend := groupManager(t)
 	backend.seed("hydro", "c1", [][2]string{{"c1", "coord"}, {"h1", "hydro"}, {"m1", "met"}})
-	m.mu.Lock()
-	m.stoppedServices["coord"] = true
-	m.stoppedServices["met"] = true
-	m.mu.Unlock()
+	stopResident(m, "coord")
+	stopResident(m, "met")
 
 	sent, err := m.deliverMail("hydro", "group:hydro", "status?", core.MailMeta{})
 	if err != nil {
@@ -712,9 +701,7 @@ func TestSessionTasksStayInTheGroup(t *testing.T) {
 func TestCheckBoardEscalatesOnce(t *testing.T) {
 	m, backend := groupManager(t)
 	backend.seed("hydro", "c1", [][2]string{{"c1", "coord"}, {"h1", "hydro"}})
-	m.mu.Lock()
-	m.stoppedServices["coord"] = true
-	m.mu.Unlock()
+	stopResident(m, "coord")
 	backend.mu.Lock()
 	backend.due = []core.Task{{
 		ID: "t9", GroupID: "g-hydro", Title: "stuck", Status: core.TaskOrphaned,
@@ -802,10 +789,8 @@ func TestGroupBriefRoster(t *testing.T) {
 func TestGroupStartStopCountsTransitions(t *testing.T) {
 	m, backend := groupManager(t)
 	backend.seed("hydro", "c1", [][2]string{{"c1", "coord"}, {"h1", "hydro"}})
-	m.mu.Lock()
-	m.stoppedServices["coord"] = true
-	m.stoppedServices["hydro"] = true
-	m.mu.Unlock()
+	stopResident(m, "coord")
+	stopResident(m, "hydro")
 
 	changed, failed, err := m.StartGroup("hydro")
 	if err != nil || changed != 2 || len(failed) != 0 {
@@ -836,9 +821,7 @@ func TestBroadcastLimits(t *testing.T) {
 	}
 
 	backend.seed("pair", "c1", [][2]string{{"c1", "coord"}, {"l2", "lone"}})
-	m.mu.Lock()
-	m.stoppedServices["lone"] = true
-	m.mu.Unlock()
+	stopResident(m, "lone")
 	for i := 0; i < maxBroadcastsPerWindow; i++ {
 		if _, err := m.deliverMail("coord", "group:pair", "tick", core.MailMeta{}); err != nil {
 			t.Fatalf("broadcast %d: %v", i, err)

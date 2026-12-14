@@ -27,9 +27,10 @@ var _ core.Tasks = sessionTasks{}
 // memberGroup resolves the caller's group, or explains why it has none.
 func (t sessionTasks) memberGroup() (core.Group, string, error) {
 	t.m.mu.Lock()
-	id := t.m.sessionIDs[t.from]
+	r, ok := t.m.residentLocked(t.from)
 	t.m.mu.Unlock()
-	if id == "" {
+	id := r.id
+	if !ok || id == "" {
 		return core.Group{}, "", errors.New("this session is not a resident service")
 	}
 	groups, ok := t.m.backend.(GroupBackend)
@@ -198,9 +199,10 @@ func (m *Manager) checkBoard(w *worker, now time.Time) {
 			continue
 		}
 		m.mu.Lock()
-		leadID := m.sessionIDs[g.LeadName]
+		lead, known := m.residentLocked(g.LeadName)
 		m.mu.Unlock()
-		if leadID == "" {
+		leadID := lead.id
+		if !known || leadID == "" {
 			continue
 		}
 		ev := core.Event{

@@ -20,47 +20,41 @@ func (b *renamingBackend) Rename(_, newName string) error {
 	return nil
 }
 
-// A renamed service still has to start and stop. Start/stop answer from
-// serviceNames and stoppedServices, which are keyed by name and filled once at
-// startup, so a rename that only reached the store left both names answering
-// ErrNotFound. That is what a renamed group member looked like from the panel:
-// the roster showed the new name and pressing Start failed.
-func TestRenameReKeysTheServiceRegistries(t *testing.T) {
+// A rename moves one value. Identity, cached spec, and stopped state travel with
+// the name because they are one record; three parallel maps used to be migrated by
+// hand, and the round that forgot one left start/stop answering ErrNotFound for
+// both the old and the new name.
+func TestRenameMovesTheWholeRecord(t *testing.T) {
 	backend := &renamingBackend{serviceTestBackend: &serviceTestBackend{
 		meta: Meta{Name: "old", ID: "id-1", Mode: ModeService, Cwd: t.TempDir(), CreatedAt: time.Now()},
 	}}
 	m := New(context.Background(), backend, 4)
 	defer m.Close()
 	m.mu.Lock()
-	m.serviceNames["old"] = true
-	m.sessionIDs["old"] = "id-1"
-	m.serviceSpecs["old"] = `{"goal":"watch"}`
-	m.stoppedServices["old"] = true
+	m.setResidentLocked(resident{name: "old", id: "id-1", spec: `{"goal":"watch"}`, res: residencyStopped})
 	m.mu.Unlock()
 
 	if err := m.Rename("old", "new"); err != nil {
 		t.Fatalf("Rename: %v", err)
 	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.serviceNames["old"] || !m.serviceNames["new"] {
-		t.Fatalf("serviceNames not re-keyed: %v", m.serviceNames)
+	if _, stale := m.residentState("old"); stale {
+		t.Fatal("the old name still resolves")
 	}
-	if _, stale := m.sessionIDs["old"]; stale || m.sessionIDs["new"] != "id-1" {
-		t.Fatalf("sessionIDs not re-keyed: %v", m.sessionIDs)
+	r, ok := m.residentState("new")
+	if !ok {
+		t.Fatal("the new name does not resolve")
 	}
-	if _, stale := m.serviceSpecs["old"]; stale || m.serviceSpecs["new"] == "" {
-		t.Fatalf("serviceSpecs not re-keyed: %v", m.serviceSpecs)
+	if r.id != "id-1" || r.spec != `{"goal":"watch"}` || r.res != residencyStopped {
+		t.Fatalf("the record lost a field in the move: %+v", r)
 	}
-	if m.stoppedServices["old"] != false || !m.stoppedServices["new"] {
-		t.Fatalf("stoppedServices not re-keyed: %v", m.stoppedServices)
+	if r.name != "new" {
+		t.Fatalf("the record kept its old name inside: %q", r.name)
 	}
 }
 
-// A rename must leave a running activation alone. The scheduler routes an
+// A rename must leave a running activation alone: the scheduler routes an
 // activation's end back by name, so moving the timer out from under it would lose
-// the next wake; refusing is the only safe answer, and it must leave storage
-// untouched.
+// the next wake. Refusing leaves both the scheduler and the store untouched.
 func TestRenameRefusesWhileAnActivationRuns(t *testing.T) {
 	backend := &renamingBackend{serviceTestBackend: &serviceTestBackend{
 		meta: Meta{Name: "old", ID: "id-1", Mode: ModeService, Cwd: t.TempDir(), CreatedAt: time.Now()},
@@ -68,10 +62,8 @@ func TestRenameRefusesWhileAnActivationRuns(t *testing.T) {
 	m := New(context.Background(), backend, 4)
 	defer m.Close()
 	m.mu.Lock()
-	m.serviceNames["old"] = true
-	m.sessionIDs["old"] = "id-1"
+	m.setResidentLocked(resident{name: "old", id: "id-1", res: residencyScheduled})
 	m.mu.Unlock()
-	// Register and mark it running, which is what the scheduler does under load.
 	m.scheduler.Register("old", nil)
 	m.scheduler.mu.Lock()
 	m.scheduler.sessions["old"].running = true
@@ -85,5 +77,26 @@ func TestRenameRefusesWhileAnActivationRuns(t *testing.T) {
 	}
 	if !m.isService("old") {
 		t.Fatal("a refused rename moved the cached name")
+	}
+}
+
+// A chat-only session can carry an id for the board and still not be woken, which
+// is the point of separating the two in one record: the id answers where a
+// message goes, the residency answers whether anything can reach it.
+func TestChatOnlySessionIsNotResident(t *testing.T) {
+	m := New(context.Background(), &fakeBackend{}, 2)
+	defer m.Close()
+	m.mu.Lock()
+	m.setResidentLocked(resident{name: "chatty", id: "id-chat"})
+	m.mu.Unlock()
+
+	if m.isService("chatty") {
+		t.Fatal("a session with no residency was reported as schedulable")
+	}
+	if r, _ := m.residentState("chatty"); r.id != "id-chat" {
+		t.Fatalf("the board cannot address it: %+v", r)
+	}
+	if r, ok := m.residentState("unknown"); ok || r.id != "" {
+		t.Fatalf("an unknown session resolved: %+v", r)
 	}
 }

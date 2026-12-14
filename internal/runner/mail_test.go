@@ -25,10 +25,7 @@ func mailManager(t *testing.T, fp *serviceTestProvider) (*Manager, *watchTestBac
 	}
 	m := New(context.Background(), backend, 2)
 	t.Cleanup(m.Close)
-	m.mu.Lock()
-	m.serviceNames["svc"] = true
-	m.sessionIDs["svc"] = "sid"
-	m.mu.Unlock()
+	seedResident(m, "svc", "sid", false)
 	return m, backend
 }
 
@@ -121,9 +118,7 @@ func TestDeliverMailRejects(t *testing.T) {
 func TestDeliverMailKeepsStoppedTargetAsleep(t *testing.T) {
 	fp := &serviceTestProvider{done: make(chan int, 1)}
 	m, backend := mailManager(t, fp)
-	m.mu.Lock()
-	m.stoppedServices["svc"] = true
-	m.mu.Unlock()
+	stopResident(m, "svc")
 	if _, err := m.deliverMail("alice", "svc", "later", core.MailMeta{}); err != nil {
 		t.Fatalf("deliverMail: %v", err)
 	}

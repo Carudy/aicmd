@@ -258,13 +258,19 @@ func (m *Manager) dueEvents(w *worker, now time.Time) (events []core.Event, more
 // nil result means the service has no usable manifest.
 func (m *Manager) serviceManifest(name string) *config.ServiceManifest {
 	m.mu.Lock()
-	spec := m.serviceSpecs[name]
+	spec := ""
+	if r, ok := m.residentLocked(name); ok {
+		spec = r.spec
+	}
 	m.mu.Unlock()
 	if spec == "" {
 		if b, ok := m.backend.(ServiceInfoBackend); ok {
 			if stored, err := b.ServiceSpec(name); err == nil && stored != "" {
 				m.mu.Lock()
-				m.serviceSpecs[name] = stored
+				if r, ok := m.residentLocked(name); ok {
+					r.spec = stored
+					m.setResidentLocked(r)
+				}
 				m.mu.Unlock()
 				spec = stored
 			}

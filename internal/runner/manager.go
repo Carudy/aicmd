@@ -72,17 +72,13 @@ type Manager struct {
 	// of the session rather than of the installation.
 	compactAfter map[string]int
 
-	// scheduler decides when a resident service runs; serviceNames/sessionIDs
-	// remember which sessions are services and their immutable identity without
-	// loading the backend on every Send.
-	scheduler    *Scheduler
-	serviceNames map[string]bool
-	sessionIDs   map[string]string
-	serviceSpecs map[string]string
-	// stoppedServices are durable-stopped services: unregistered with the scheduler
-	// and refused by Send until StartService. The map mirrors sessions.state so a
-	// stop survives a restart without a store read on every send.
-	stoppedServices map[string]bool
+	// scheduler decides when a resident session runs; residents remembers what the
+	// manager needs without loading the backend on every send: the immutable id, the
+	// cached spec, and whether a wake can reach it. It used to be four parallel maps
+	// keyed by name, so a rename had to migrate each one by hand and a writer could
+	// forget one — exactly what the rename bug was. Now the value travels together.
+	scheduler *Scheduler
+	residents map[string]resident
 	// maxResident bounds prepared service runtimes; 0 leaves it unbounded. Chat
 	// workers are not counted: they retire after each instruction anyway.
 	maxResident int
@@ -111,12 +107,9 @@ func New(ctx context.Context, backend Backend, max int) *Manager {
 	ctx, cancel := context.WithCancel(ctx)
 	m := &Manager{
 		ctx: ctx, cancel: cancel, backend: backend, max: max,
-		entries:         make(map[string]*worker),
-		serviceNames:    make(map[string]bool),
-		sessionIDs:      make(map[string]string),
-		serviceSpecs:    make(map[string]string),
-		stoppedServices: make(map[string]bool),
-		compactAfter:    make(map[string]int),
+		entries:      make(map[string]*worker),
+		residents:    make(map[string]resident),
+		compactAfter: make(map[string]int),
 	}
 	m.scheduler = NewScheduler(ctx, m, max)
 	go func() { <-ctx.Done(); m.Close() }()
@@ -502,6 +495,27 @@ func (m *Manager) knownSessionLocked(name string) bool {
 	return false
 }
 
+// residentState reports what the manager knows about a session without a store
+// read. Presence in the map is the capability: a chat-only session is absent, so
+// "can this be woken" and "is this a service" are the same question.
+func (m *Manager) residentState(name string) (resident, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.residentLocked(name)
+}
+
+// residentLocked is residentState for a caller already holding m.mu.
+func (m *Manager) residentLocked(name string) (resident, bool) {
+	r, ok := m.residents[name]
+	return r, ok
+}
+
+// setResidentLocked stores a session's residency. The name lives inside the value
+// so a rename can move what it already has instead of rebuilding it.
+func (m *Manager) setResidentLocked(r resident) {
+	m.residents[r.name] = r
+}
+
 func (m *Manager) SendWithWorkspace(name, text, cwd string) error {
 	if strings.TrimSpace(name) != "" && m.isService(name) {
 		if strings.TrimSpace(cwd) != "" {
@@ -727,10 +741,11 @@ func (m *Manager) SetRole(name, role string) error {
 	if err := b.SetRole(name, role); err != nil {
 		return err
 	}
-	if m.serviceNames[name] {
+	if r, ok := m.residentLocked(name); ok {
 		// SetRole also rewrites the stored manifest's role; drop the cached spec
 		// so the next activation re-reads it. m.mu is held by reserveIdle here.
-		delete(m.serviceSpecs, name)
+		r.spec = ""
+		m.setResidentLocked(r)
 	}
 	m.clearFailureLocked(name)
 	return nil
@@ -802,25 +817,13 @@ func (m *Manager) Rename(name, newName string) error {
 	m.clearFailureLocked(newName)
 	delete(m.entries, name)
 	delete(m.trustAll, name)
-	// These three are what start/stop reads. Without moving them the service is
-	// still listed but answers to a name the store no longer has: StartService on
-	// either name returns ErrNotFound, which is what a renamed group member looked
-	// like from the group panel.
-	if m.serviceNames[name] {
-		delete(m.serviceNames, name)
-		m.serviceNames[newName] = true
-	}
-	if id, ok := m.sessionIDs[name]; ok {
-		delete(m.sessionIDs, name)
-		m.sessionIDs[newName] = id
-	}
-	if spec, ok := m.serviceSpecs[name]; ok {
-		delete(m.serviceSpecs, name)
-		m.serviceSpecs[newName] = spec
-	}
-	if m.stoppedServices[name] {
-		delete(m.stoppedServices, name)
-		m.stoppedServices[newName] = true
+	// A rename needs no per-map migration: the record carries its own name, so the
+	// move is one delete and one insert and identity, spec, and stopped state all
+	// travel with it.
+	if r, ok := m.residentLocked(name); ok {
+		delete(m.residents, name)
+		r.name = newName
+		m.setResidentLocked(r)
 	}
 	return nil
 }
@@ -833,7 +836,10 @@ func (m *Manager) Delete(name string) error {
 		return errors.New("backend does not support deleting")
 	}
 	m.mu.Lock()
-	sessionID := m.sessionIDs[name]
+	sessionID := ""
+	if r, ok := m.residentLocked(name); ok {
+		sessionID = r.id
+	}
 	m.mu.Unlock()
 	// Leading a group is an address other members still hold. Reads tolerate a
 	// dangling lead, but silently leaving one behind is worse than asking the
@@ -867,13 +873,10 @@ func (m *Manager) Delete(name string) error {
 	m.clearFailureLocked(name)
 	delete(m.entries, name)
 	delete(m.trustAll, name)
-	// A deleted service must stop being scheduled; otherwise its timer would wake
-	// a session that no longer exists. reserveIdle left m.mu held for this update.
-	if m.serviceNames[name] {
-		delete(m.serviceNames, name)
-		delete(m.sessionIDs, name)
-		delete(m.serviceSpecs, name)
-		delete(m.stoppedServices, name)
+	// A deleted session must stop being scheduled; otherwise its timer would wake
+	// a name that no longer exists. reserveIdle left m.mu held for this update.
+	if _, ok := m.residentLocked(name); ok {
+		delete(m.residents, name)
 		m.scheduler.Unregister(name)
 	}
 	return nil

@@ -57,24 +57,19 @@ func (m *Manager) StartServices() error {
 		if specs != nil {
 			spec, _ = specs.ServiceSpec(meta.Name)
 		}
+		// A stopped service is loaded but not scheduled: stopping is durable, so a
+		// restart must not silently resume it.
+		stopped := meta.State == StateStopped
+		res := residencyScheduled
+		if stopped {
+			res = residencyStopped
+		}
 		m.mu.Lock()
 		if m.closed || m.ctx.Err() != nil {
 			m.mu.Unlock()
 			return ErrClosed
 		}
-		m.serviceNames[meta.Name] = true
-		m.sessionIDs[meta.Name] = meta.ID
-		if spec != "" {
-			m.serviceSpecs[meta.Name] = spec
-		}
-		// A stopped service is loaded but not scheduled: stopping is durable, so a
-		// restart must not silently resume it.
-		stopped := meta.State == StateStopped
-		if stopped {
-			m.stoppedServices[meta.Name] = true
-		} else {
-			delete(m.stoppedServices, meta.Name)
-		}
+		m.setResidentLocked(resident{name: meta.Name, id: meta.ID, spec: spec, res: res})
 		m.mu.Unlock()
 		if !stopped {
 			m.scheduler.Register(meta.Name, m.startNext(meta, time.Now()))
@@ -272,10 +267,13 @@ func (m *Manager) persistNextWake(w *worker, name string, at *time.Time) {
 	}
 }
 
+// isService reports whether a wake can reach this session. Residency is the
+// capability, so every gate that used to ask "is this a service" — send, start,
+// stop, mail, group start — asks this one question instead of comparing modes.
 func (m *Manager) isService(name string) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.serviceNames[name] {
+	if r, ok := m.residentLocked(name); ok && r.res != residencyNone {
 		return true
 	}
 	w := m.entries[name]
@@ -295,13 +293,12 @@ func (m *Manager) sendServiceEvent(name, text string) error {
 		m.mu.Unlock()
 		return ErrClosed
 	}
-	id := m.sessionIDs[name]
-	known := m.serviceNames[name]
-	stopped := m.stoppedServices[name]
+	r, known := m.residentLocked(name)
 	m.mu.Unlock()
-	if !known {
+	if !known || r.res == residencyNone {
 		return ErrNotFound
 	}
+	id, stopped := r.id, r.res == residencyStopped
 
 	now := time.Now()
 	ev := core.Event{
@@ -333,7 +330,9 @@ func (m *Manager) sendServiceEvent(name, text string) error {
 	// created after startup). Register it and retry once — but never resurrect a
 	// service that was stopped while this send was in flight.
 	m.mu.Lock()
-	stopped = m.stoppedServices[name]
+	if r, ok := m.residentLocked(name); ok {
+		stopped = r.res == residencyStopped
+	}
 	m.mu.Unlock()
 	if stopped {
 		return ErrStopped
@@ -360,10 +359,7 @@ func (m *Manager) CreateService(name, manifest string, approveCommands bool) (Se
 		return ServiceView{}, err
 	}
 	m.mu.Lock()
-	m.serviceNames[view.Name] = true
-	m.sessionIDs[view.Name] = view.ID
-	m.serviceSpecs[view.Name] = view.Spec
-	delete(m.stoppedServices, view.Name)
+	m.setResidentLocked(resident{name: view.Name, id: view.ID, spec: view.Spec, res: residencyScheduled})
 	m.mu.Unlock()
 	m.scheduler.Register(view.Name, view.NextWake)
 	m.diag(Diagnostic{Session: view.Name, Kind: "service", Outcome: "created",
@@ -385,10 +381,7 @@ func (m *Manager) EditService(name, manifest string, approveCommands bool) (Serv
 		return ServiceView{}, err
 	}
 	m.mu.Lock()
-	m.serviceNames[view.Name] = true
-	m.sessionIDs[view.Name] = view.ID
-	m.serviceSpecs[view.Name] = view.Spec
-	m.stoppedServices[view.Name] = true
+	m.setResidentLocked(resident{name: view.Name, id: view.ID, spec: view.Spec, res: residencyStopped})
 	m.mu.Unlock()
 	m.diag(Diagnostic{Session: view.Name, Kind: "service", Outcome: "edited",
 		Detail: fmt.Sprintf("%d watcher(s)", len(view.Watchers))})
@@ -476,7 +469,7 @@ func (m *Manager) serviceWorker(ctx context.Context, name string) (*worker, erro
 		m.mu.Unlock()
 		return nil, ErrClosed
 	}
-	if m.stoppedServices[name] {
+	if r, ok := m.residentLocked(name); ok && r.res == residencyStopped {
 		m.mu.Unlock()
 		return nil, ErrStopped
 	}
@@ -598,8 +591,10 @@ func (w *worker) runService() {
 			w.workingDir = cwd
 			w.contextTokens = copyCfg.Context.SummarizeAfterTokens
 			w.sessionID = meta.ID
-			w.m.serviceNames[w.name] = true
-			w.m.sessionIDs[w.name] = meta.ID
+			// Preserve the cached spec and id; only the residency is refreshed here.
+			r, _ := w.m.residentLocked(w.name)
+			r.name, r.id, r.res = w.name, meta.ID, residencyScheduled
+			w.m.setResidentLocked(r)
 			w.inbox = NewServiceInbox(1, w.serviceDone)
 			w.state = StateSuspended
 			w.phase = "suspended"
@@ -803,15 +798,17 @@ func (m *Manager) StopService(name string) error {
 		m.mu.Unlock()
 		return ErrClosed
 	}
-	if !m.serviceNames[name] {
+	r, ok := m.residentLocked(name)
+	if !ok || r.res == residencyNone {
 		m.mu.Unlock()
 		return ErrNotFound
 	}
-	if m.stoppedServices[name] {
+	if r.res == residencyStopped {
 		m.mu.Unlock()
 		return nil
 	}
-	m.stoppedServices[name] = true
+	r.res = residencyStopped
+	m.setResidentLocked(r)
 	m.mu.Unlock()
 
 	// Unregister first so the scheduler cannot start another activation while the
@@ -866,11 +863,13 @@ func (m *Manager) startService(name, reason string) error {
 		m.mu.Unlock()
 		return ErrClosed
 	}
-	if !m.serviceNames[name] {
+	r, ok := m.residentLocked(name)
+	if !ok || r.res == residencyNone {
 		m.mu.Unlock()
 		return ErrNotFound
 	}
-	delete(m.stoppedServices, name)
+	r.res = residencyScheduled
+	m.setResidentLocked(r)
 	m.mu.Unlock()
 
 	now := time.Now()

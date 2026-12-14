@@ -100,7 +100,16 @@ func (w *worker) run() {
 		// though the port is bound.
 		w.sessionID = meta.ID
 		if meta.ID != "" {
-			w.m.sessionIDs[w.name] = meta.ID
+			w.m.mu.Lock()
+			// Presence is the board's address; it carries no residency, because a
+			// chat-only session has no wake and must not look schedulable.
+			if r, ok := w.m.residentLocked(w.name); ok {
+				r.id = meta.ID
+				w.m.setResidentLocked(r)
+			} else {
+				w.m.setResidentLocked(resident{name: w.name, id: meta.ID})
+			}
+			w.m.mu.Unlock()
 		}
 		w.rt = rt
 		// Seed the conversation's grants, so a command the user already trusted for
