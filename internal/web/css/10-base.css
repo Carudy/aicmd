@@ -192,6 +192,13 @@ label {
     height: 100dvh;
     overflow: hidden;
     position: relative;
+    /* Folding a column eases; a drag must not: the handle has to stay under the
+       pointer, so dragging turns the transition off (see .col-resizing). */
+    transition: grid-template-columns 0.14s ease;
+}
+
+#app.col-resizing {
+    transition: none;
 }
 
 /* A folded column gives its width to the conversation. */

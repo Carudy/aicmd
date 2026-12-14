@@ -2,6 +2,10 @@
 /* ── Sidebar mode tabs and the create panel ───────────────── */
 .new-session {
     width: 100%;
+    /* One step quieter than the primary buttons inside the panels: it is a
+       standing control, not the action of the screen it sits on. */
+    padding: 4px 10px;
+    font-size: 12px;
 }
 
 .session-tabs {

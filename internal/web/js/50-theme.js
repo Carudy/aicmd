@@ -142,12 +142,14 @@ function bindColumnResize(handle, side) {
   handle.onpointerdown = event => {
     event.preventDefault();
     handle.classList.toggle('dragging', true);
+    $('app')?.classList?.toggle('col-resizing', true);
     if (typeof handle.setPointerCapture === 'function' && event.pointerId !== undefined) {
       try { handle.setPointerCapture(event.pointerId); } catch (_) {}
     }
     const move = e => apply(e.clientX);
     const up = () => {
       handle.classList.toggle('dragging', false);
+      $('app')?.classList?.toggle('col-resizing', false);
       globalThis.removeEventListener('pointermove', move);
       globalThis.removeEventListener('pointerup', up);
     };
