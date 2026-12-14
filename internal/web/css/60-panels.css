@@ -8,9 +8,11 @@
     flex-direction: column;
     gap: 6px;
     /* Fills the rest of the context panel down to the bottom edge: the panel is a
-       flex column, so the widget takes what the fixed parts leave. */
-    flex: 1 1 0;
+       flex column, so the widget takes what the fixed parts leave. When the events
+       feed is also showing it gets the larger share of the remainder. */
+    flex: 2 1 0;
     min-height: 0;
+    max-height: 60%;
     margin: 8px 16px 12px;
     padding-top: 8px;
     border-top: 1px solid var(--border);
@@ -146,8 +148,9 @@
 
 /* The figure stays put; the context feed scrolls under it. */
 #context-pane #events {
-    flex: 0 1 auto;
-    max-height: 30%;
+    /* Grows to fill the panel when the reasoning widget is hidden; shares the rest
+       with it when shown (the widget asks for twice the share). */
+    flex: 1 1 0;
     min-height: 0;
     overflow: auto;
     padding: 0 16px 12px;
