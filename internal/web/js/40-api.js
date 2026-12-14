@@ -60,10 +60,9 @@ function initDraggable(el, handle, key) {
   el.addEventListener('pointercancel', end);
 }
 function initPendingDrag() { initDraggable($('pending'), '#pending-title'); }
-// The reasoning card keeps its position across reasoning sessions, so it can be
-// parked out of the way once and stays there (invisible between sessions).
-function initReasoningDrag() { initDraggable($('reasoning-preview'), '#reasoning-preview h3', REASONING_POS_KEY); }
-function showReasoning() { restorePosition($('reasoning-preview'), REASONING_POS_KEY); $('reasoning-preview').hidden = false; }
+// Reasoning is an inline card in the transcript flow, so there is nothing to drag
+// or park. Showing it opens the card while the model is still thinking.
+function showReasoning() { $('reasoning-preview').hidden = false; $('reasoning-preview').open = true; }
 const text = (tag, value, className) => { const node = document.createElement(tag); node.textContent = value; if (className) node.className = className; return node; };
 // A small inline spinner for a fetch that should not block the rest of the UI.
 function spinner() { const node = text('span', '⏳', 'busy-indicator'); node.setAttribute('aria-hidden', 'true'); return node; }

@@ -149,24 +149,6 @@
         flex-wrap: wrap;
         gap: 10px;
     }
-    /* The reasoning preview only becomes visible in the wide container query, so on
-       a phone the model's thinking was collected and then never shown. Here it is a
-       bottom sheet: full width, above the composer, and pinned — the wide-screen
-       float and drag offset would otherwise be able to put it offscreen. */
-    #reasoning-preview {
-        display: flex;
-        position: fixed;
-        left: 12px !important;
-        right: 12px;
-        top: auto !important;
-        bottom: 12px;
-        transform: none !important;
-        width: auto;
-        max-width: none;
-        height: auto;
-        max-height: 42dvh;
-        z-index: 6;
-    }
     .turn {
         padding: 12px;
         font-size: 15px;

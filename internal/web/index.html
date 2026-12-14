@@ -243,10 +243,6 @@
                     </dialog>
                 </header>
                 <div class="conversation-wrapper">
-                    <section id="reasoning-preview" aria-label="Current reasoning" hidden>
-                        <h3>Thinking…</h3>
-                        <div id="reasoning-text"></div>
-                    </section>
                     <section id="context-view" aria-label="Context to send">
                         <header>
                             <h2>Context to send</h2>
@@ -343,6 +339,16 @@
                                 </p>
                             </div>
                         </section>
+                        <!-- Reasoning is part of the transcript flow: it expands while
+                             the model thinks, collapses to one line when the step ends.
+                             A floating box covered the conversation and could be lost
+                             offscreen. Finished blocks live in the log; the preview is
+                             the one still streaming. -->
+                        <div id="reasoning-log" class="reasoning-log" hidden></div>
+                        <details id="reasoning-preview" class="reasoning-card" aria-label="Reasoning" open hidden>
+                            <summary id="reasoning-summary">Thinking…</summary>
+                            <pre id="reasoning-text"></pre>
+                        </details>
                     </div>
                     <button id="prev-input" type="button" title="Jump to the previous instruction" aria-label="Jump to the previous instruction" hidden>↑</button>
                     <button id="to-bottom" type="button" title="Jump to the latest message" aria-label="Jump to the latest message" hidden>↓</button>

@@ -113,6 +113,12 @@ recovery.run("activity({type:'reasoning',data:' third'});");
 assert.equal(recovery.get('reasoning-text').textContent, 'first second third');
 recovery.run("snapshot({state:'awaiting',phase:'awaiting'});");
 assert.equal(recovery.get('reasoning-preview').hidden, true);
+// The finished block is kept in the transcript flow, collapsed, so the reader can
+// open it where the step happened rather than hunting a floating box.
+assert.equal(recovery.get('reasoning-log').hidden, false, 'the finished block is logged inline');
+assert.equal(recovery.get('reasoning-log').children.length, 1);
+assert.equal(recovery.get('reasoning-log').children[0].tag, 'details', 'a finished block is collapsible');
+assert.match(recovery.get('reasoning-log').children[0].textContent, /first second third/, 'the block keeps the whole reasoning');
 const progress = browser();
 progress.run("selected='one'; $('login').hidden=true; snapshot({state:'starting',queued:0})");
 assert.equal(progress.get('run-progress').hidden, false);
@@ -328,15 +334,16 @@ assert.equal(page.get('reasoning-text').scrollTop, 1000);
 page.run("historyTotal=0; activity({type:'tool_call',data:{Name:'execute',Detail:'echo ok'}}); activity({type:'tool_output',data:'ok\\n'}); activity({type:'tool_result',data:{OK:true,Message:'finished'}})");
 assert.equal(page.get('reasoning-preview').hidden, true);
 assert.equal(page.get('reasoning-text').textContent, '');
-assert.equal(page.get('live-progress').children.length, 1, 'only the finished reasoning block is logged; tools are not');
-assert.match(page.get('live-progress').textContent, /first second/, 'finished reasoning is appended to the context log');
+assert.equal(page.get('live-progress').children.length, 0, 'tools are not logged in the context panel');
+assert.equal(page.get('reasoning-log').children.length, 1, 'the finished reasoning block lands in the transcript flow');
+assert.match(page.get('reasoning-log').textContent, /first second/, 'finished reasoning is appended inline');
 assert.ok(!page.get('live-progress').textContent.includes('echo ok'), 'tool calls and output are not logged in the context panel');
 // The stored observation is written by the loop as "[exec result]: exit code N"
 // followed by the output; the fixture uses that shape so the card is what a
 // served transcript actually produces.
 page.run('durable=' + JSON.stringify([{Role:'assistant',Kind:'output',Content:JSON.stringify({action:'tool',toolname:'execute',payload:'echo ok'})},{Role:'user',Kind:'tool_result',Content:'[exec result]: exit code 0\nok'}].map(t => historyTurn(t))) + '; paintConversation()');
 assert.equal(page.get('history').children.length, 1, 'persisted tool result nests under its call');
-assert.equal(page.get('live-progress').children.length, 1, 'durable refresh preserves the independent context log');
+assert.equal(page.get('live-progress').children.length, 0, 'durable refresh preserves the independent context log');
 // One Output per card: the stored result is the record, the streamed copy is not
 // drawn beside it, and the outcome rides on the badge line as a chip.
 assert.match(page.get('history').textContent, /Output/, 'the result is one disclosure');
@@ -347,11 +354,11 @@ page.run('paintConversation()');
 assert.equal(page.get('history').children.length, 1, 'repeat refresh remains idempotent');
 assert.equal(descendants(page.get('history')).filter(n => n.tag === 'summary' && n.textContent === 'Output').length, 1, 'and does not stack a second Output');
 page.run("historyTotal=2; activity({type:'tool_call',data:{Name:'execute',Detail:'echo ok'}})");
-assert.equal(page.get('live-progress').children.length, 1, 'tool calls are not logged in the context panel');
-assert.equal(page.get('events').scrollTop, 1000, 'activity always follows latest');
+assert.equal(page.get('live-progress').children.length, 0, 'tool calls are not logged in the context panel');
 assert.equal(page.get('conversation').scrollTop, 0, 'tool activity does not scroll chat');
 page.get('conversation').scrollTop = 123;
 page.run("activity({type:'output',data:'new response'})");
+assert.equal(page.get('events').scrollTop, 1000, 'activity always follows latest');
 assert.equal(page.get('conversation').scrollTop, 123, 'received activity preserves reading position');
 assert.equal(page.pending().children[0].id, 'pending-title', 'floating prompt has an accessible heading');
 assert.deepEqual(descendants(page.pending()).filter(n => n.tag === 'button').map(n => n.textContent), ['Approve', 'Decline'], 'approval has no accidental dismiss action');
@@ -367,8 +374,8 @@ page.run("selected='one'; snapshot(" + JSON.stringify({state:'busy',queued:0,pen
 assert.match(page.pending().textContent, /\(in \/var\/log\)/, 'the confirmation shows the working directory');
 // Tools are not logged; distinct context cards (a flushed reasoning block each)
 // bound the panel, and consecutive output coalesces into one capped card.
-page.run("$('live-progress').replaceChildren(); liveCard=null; liveText=''; liveType=''; for(let i=0;i<120;i++){ activity({type:'reasoning',data:'consideration '+i}); activity({type:'tool_call',data:{Name:'execute',Detail:'x'}}) }");
-assert.equal(page.get('live-progress').children.length, 60, 'context log is bounded');
+page.run("$('live-progress').replaceChildren(); clearReasoningLog(); liveCard=null; liveText=''; liveType=''; for(let i=0;i<120;i++){ activity({type:'reasoning',data:'consideration '+i}); activity({type:'tool_call',data:{Name:'execute',Detail:'x'}}) }");
+assert.equal(page.get('reasoning-log').children.length, 60, 'the inline reasoning log is bounded');
 page.run("$('live-progress').replaceChildren(); liveCard=null; liveText=''; liveType=''; activity({type:'output',data:'x'.repeat(20000)}); activity({type:'output',data:'tail'})");
 assert.equal(page.get('live-progress').children.length, 1, 'consecutive output coalesces into one card');
 assert.equal(page.get('live-progress').lastElementChild.lastElementChild.textContent.length, 16000, 'streamed text is capped');

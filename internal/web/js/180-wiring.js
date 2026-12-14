@@ -116,7 +116,6 @@ applySidebarTab(storedSidebarTab());
 applyServiceExpanded(storedServiceExpanded());
 applyActivityPane(storedActivityPane());
 initPendingDrag();
-initReasoningDrag();
 updateJumpButtons();
 // One list holds both kinds, so there is no initial mode to read from the URL; a
 // /dashboard/service bookmark still routes here.

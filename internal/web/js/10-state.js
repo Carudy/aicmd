@@ -76,4 +76,3 @@ let savedRole = '', roleDirty = false;
 let savedCwd = '', cwdDirty = false, cwdApplying = false;
 const THEME_KEY = 'pai.theme';
 
-const REASONING_POS_KEY = 'pai.reasoning-position';

@@ -4,7 +4,7 @@ async function select(name, cwd, replaceURL = false) {
   if (groupName) closeGroup();
   disconnect(); generation++; const version = generation; selected = name; selectedMode = ''; historyOffset = 0; sessionBusy = false;
   setSessionURL(name, replaceURL);
-  clearReasoning(); contextEstimate = null; usageSnapshot({}); liveModel = ''; modelDirty = false; roleDirty = false; cwdDirty = false; reasoningDirty = false; modelBlocked = true; sessionMetadata();
+  clearReasoning(); clearReasoningLog(); contextEstimate = null; usageSnapshot({}); liveModel = ''; modelDirty = false; roleDirty = false; cwdDirty = false; reasoningDirty = false; modelBlocked = true; sessionMetadata();
     $('title').textContent = name; $('title').title = name;
   durable = []; liveSteps = []; currentStep = null; thinking = ''; historyTotal = 0;
   liveCard = null; liveType = ''; liveText = '';
@@ -226,7 +226,7 @@ function clearWorkspace() {
   sessionBusy = false; liveModel = ''; modelDirty = false; roleDirty = false; cwdDirty = false; reasoningDirty = false; modelBlocked = false;
   $('trust-all').checked = false;
   $('history').replaceChildren(); clearPending(); $('live-progress').replaceChildren(); $('error').textContent = '';
-  clearReasoning(); contextEstimate = null; usageSnapshot({});
+  clearReasoning(); clearReasoningLog(); contextEstimate = null; usageSnapshot({});
   reasoningMetadata('');
   compactAfterMetadata(0, false);
   $('title').textContent = 'Select or create a session';

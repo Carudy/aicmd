@@ -1,6 +1,10 @@
 // 30-live — run status, the streamed step list, and response parsing
 // ── Run status, live transcript, response parsing ───────────
 let durable = [], liveSteps = [], currentStep = null, thinking = '';
+// Finished reasoning blocks for the live run, oldest first. They live in the
+// transcript flow above the streaming preview and are cleared with the session;
+// reasoning is not persisted, so they vanish on reload like the old activity log.
+let reasoningLog = [];
 let liveCard = null, liveType = '', liveText = '';
 const liveTextLimit = 16000;
 // A confirming card's choices share one aligned row.

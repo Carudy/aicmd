@@ -17,9 +17,8 @@ function activity(event) {
   }
   }
   if (type === 'reasoning') {
-    // Reasoning lives only in the dedicated preview while it streams; flushReasoning
-    // hands the finished block to the activity log, so it is never shown in both
-    // places at once.
+    // While the model thinks, the block streams into the inline preview card.
+    // flushReasoning collapses it into the transcript flow when a step ends.
     currentStep = null; thinking = (thinking + String(data)).slice(-liveTextLimit);
     $('reasoning-text').textContent = thinking; showReasoning();
     $('reasoning-text').scrollTop = $('reasoning-text').scrollHeight;
@@ -157,19 +156,28 @@ function shellSegments(command) {
   return segments.every(Boolean) ? segments : [command];
 }
 function flushReasoning() {
-  // Append the finished reasoning block to the activity log once, in order, then
-  // clear the live preview. Called when a step ends; a no-op when nothing streamed.
+  // The finished block becomes a collapsed card in the transcript flow, so the
+  // reader can open it where the step happened; the streaming preview clears.
   if (thinking) {
-    const card = text('article', '', 'activity-card');
-    card.append(text('div', 'reasoning', 'card-heading'), text('pre', thinking));
-    $('live-progress').append(card);
-    while ($('live-progress').children.length > activityLimit) $('live-progress').firstElementChild.remove();
-    activityScroll();
+    const block = document.createElement('details');
+    block.className = 'reasoning-block';
+    block.append(text('summary', 'Reasoning'), text('pre', thinking));
+    const host = $('reasoning-log');
+    host.append(block);
+    host.hidden = false;
+    reasoningLog.push(thinking);
+    while (reasoningLog.length > activityLimit) {
+      reasoningLog.shift();
+      if (host.firstElementChild) host.firstElementChild.remove();
+    }
   }
   clearReasoning();
 }
 function clearReasoning() {
-  thinking = ''; $('reasoning-text').textContent = ''; $('reasoning-preview').hidden = true;
+  thinking = ''; $('reasoning-text').textContent = ''; $('reasoning-preview').hidden = true; $('reasoning-preview').open = false;
+}
+function clearReasoningLog() {
+  reasoningLog = []; $('reasoning-log').replaceChildren(); $('reasoning-log').hidden = true;
 }
 // The new-session role is a radio grid, so every choice is visible at once
 // instead of hidden behind a dropdown.
