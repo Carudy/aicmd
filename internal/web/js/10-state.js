@@ -7,13 +7,9 @@
 'use strict';
 const $ = id => document.getElementById(id);
 let selected = '', generation = 0, stream = null, retry = null, lastEventAt = 0, refreshTimer = null, sessionBusy = false;
-// Sidebar mode: one list, filtered by whether a session is chat or a resident
-// service. It is URL state (/dashboard vs /dashboard/service), never local
-// storage, for the same reason the selected session is.
-let sessionMode = 'chat';
-// The open session's own kind. The tab is the reader's filter and may disagree —
-// browsing Services while a chat session is open — so controls that belong to the
-// session use this, never the tab.
+// The open session's own kind, 'chat' or 'service'. It is a fact about the
+// session, not a browsing choice: one list holds both kinds, so a control that
+// belongs to the session keys off this, never off a sidebar tab.
 let selectedMode = '';
 // The service view for the open session, and the request counter that keeps a
 // slow refresh from painting over a newer one. serviceError keeps the bar stable

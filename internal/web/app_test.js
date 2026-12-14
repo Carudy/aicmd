@@ -1673,24 +1673,21 @@ Promise.all([verifyWorkingDir(), verifySendFailure(), verifySendReconcile(), ver
 async function verifyServiceMode() {
   const p = browser();
   p.run("location.pathname='/dashboard/service'");
-  assert.equal(p.run('routeFromURL().mode'), 'service', 'the dashboard path names the mode');
+  assert.equal(p.run("$('tab-service')"), null, 'the Services tab is gone: one list holds both kinds');
+  assert.equal(p.run("$('tab-chat')"), null, 'and so is the Chat tab');
+  assert.equal(p.run("routeFromURL().name === undefined"), true, 'the old service dashboard is still a dashboard, not a session path');
   p.run("location.pathname='/session/one'");
   assert.equal(p.run('routeFromURL().name'), 'one', 'a session path names the session');
-
-  p.run("setMode('service',{url:false,load:false})");
-  assert.equal(p.run("$('tab-service').attributes['aria-selected']"), 'true', 'the services tab is selected');
-  assert.equal(p.run("$('tab-chat').attributes['aria-selected']"), 'false');
-  assert.equal(p.get('sessions-heading').textContent, '', 'the tab no longer rewrites the heading');
   assert.match(fs.readFileSync(__dirname + '/index.html', 'utf8'), /<h2 id="sessions-heading">Sessions<\/h2>/, 'the list heading is fixed in the markup');
 
-  // A history refresh for the open chat session records its kind but must not
-  // switch the sidebar back: the tab is the reader's choice, and a periodic
-  // refresh used to yank it to Chat after a few seconds.
+  // The open session's own kind decides what belongs to it. A history refresh for
+  // a chat session records that kind and must not reveal a service bar, however
+  // the sidebar is browsed — there is no tab left to disagree with.
   p.run("selected='one'; sessionMetadata({name:'one', mode:'chat'})");
-  assert.equal(p.run('sessionMode'), 'service', 'a history refresh keeps the chosen tab');
   assert.equal(p.run('selectedMode'), 'chat', 'the open session keeps its own kind');
   p.run('paintService()');
-  assert.equal(p.get('service-panel').hidden, true, 'a chat session never gets a service bar, even under the Services tab');
+  assert.equal(p.get('service-panel').hidden, true, 'a chat session never gets a service bar');
+  p.run("selected=''");
   p.run("selected=''");
 
   const view = {
@@ -1867,7 +1864,7 @@ async function verifyGroupPanel() {
   assert.match(activity.children[2].textContent, /gate schedule final/, 'the message is previewed');
   // A group covers the service bar, not just the conversation: the bar describes a
   // service, and its watchers/manifest used to stay visible inside a group.
-  p.run("closeGroup(); selected='river'; selectedMode='service'; sessionMode='service';" +
+  p.run("closeGroup(); selected='river'; selectedMode='service';" +
     "serviceView={name:'river',state:'parked',watchers:[{name:'level'}],queue:[]}; paintService()");
   assert.equal(p.get('service-panel').hidden, false, 'the service bar shows for a service');
   await p.run("openGroup('hydro')");
@@ -1996,7 +1993,6 @@ async function verifyMailCard() {
 // only the state lines are refreshed and the list is not rebuilt under the reader.
 async function verifySessionStateRefresh() {
   const p = browser();
-  p.run("sessionMode='service'");
   p.run("globalThis.sessionCalls=0");
   p.run("api = async () => { sessionCalls++; return {total:1,sessions:[{name:'river',mode:'service',state:'suspended',next_wake:'2026-11-04T16:00:00Z'}]}; }");
   await p.run('sessions(true)');

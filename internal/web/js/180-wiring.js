@@ -19,8 +19,6 @@ $('new-session').onsubmit = createSession;
 $('new-service').onsubmit = createService;
 $('open-create').onclick = () => openCreate();
 $('close-create').onclick = closeCreate;
-$('tab-chat').onclick = () => setMode('chat');
-$('tab-service').onclick = () => setMode('service');
 $('create-tab-chat').onclick = () => switchCreateMode('chat');
 $('create-tab-service').onclick = () => switchCreateMode('service');
 $('refresh-service').onclick = () => { loadService().catch(error); };
@@ -110,9 +108,8 @@ applyActivityPane(storedActivityPane());
 initPendingDrag();
 initReasoningDrag();
 updateJumpButtons();
-// The dashboard URL decides the initial sidebar mode before the first list load,
-// so a service bookmark does not briefly show the chat list.
-sessionMode = routeFromURL().mode || 'chat';
+// One list holds both kinds, so there is no initial mode to read from the URL; a
+// /dashboard/service bookmark still routes here.
 applyModeUI();
 sessions(true).then(list => { showApp(); return restoreSession(list); }).catch(bootFailed);
 roles().catch(bootFailed);

@@ -38,7 +38,7 @@ function sessionFromURL() {
   try { return decodeURIComponent(match[1]); } catch { return ''; }
 }
 function setSessionURL(name, replace) {
-  const path = name ? '/session/' + encodeURIComponent(name) : dashboardPath(sessionMode);
+  const path = name ? '/session/' + encodeURIComponent(name) : dashboardPath();
   if (globalThis.location.pathname === path) return;
   // Read the Window API through globalThis: a top-level declaration in this file
   // replaces the Window property of the same name for the whole script, which is
@@ -59,35 +59,17 @@ function setDashboardURL(mode, replace) {
 // Reopen the session the URL names. The URL is the only authority: a bare "/"
 // leaves the workspace empty instead of silently reopening whatever another tab
 // selected last. A stale name is dropped so a bookmark cannot strand the page.
-// A session URL does not carry the mode, so the lookup falls back to the other
-// sidebar list before declaring the session gone.
+// A session URL does not carry the mode, and it no longer has to: one list holds
+// both kinds, so a lookup is a single fetch.
 async function findSession(name) {
   if (!name) return null;
-  const modes = [sessionMode, sessionMode === 'service' ? 'chat' : 'service'];
-  for (const mode of modes) {
-    let list;
-    if (mode === sessionMode) list = await sessions(true);
-    else {
-      try {
-        const page = await api('sessions?offset=0&limit=100&mode=' + mode);
-        list = page.sessions || [];
-      } catch { continue; }
-    }
-    const meta = list.find(m => m.name === name);
-    if (!meta) continue;
-    if (mode !== sessionMode) { sessionMode = mode; applyModeUI(); await sessions(true); }
-    return meta;
-  }
-  return null;
+  const list = await sessions(true);
+  return list.find(m => m.name === name) || null;
 }
 async function restoreSession(list) {
   if (selected) return;
   const route = routeFromURL();
-  if (!route.name) {
-    // A dashboard URL names the sidebar mode; a bare "/" is the chat dashboard.
-    if (route.mode && route.mode !== sessionMode) setMode(route.mode, { url: false, load: true });
-    return;
-  }
+  if (!route.name) return;
   const meta = list.find(m => m.name === route.name) || await findSession(route.name);
   if (meta) {
     await select(route.name, meta.cwd, true);
@@ -102,7 +84,6 @@ async function restoreSession(list) {
 async function onPopState() {
   const route = routeFromURL();
   if (!route.name) {
-    setMode(route.mode || 'chat', { url: false, load: false });
     clearWorkspace();
     sessions(true).catch(error);
     return;
@@ -218,7 +199,7 @@ function clearWorkspace() {
   clearReasoning(); contextEstimate = null; usageSnapshot({});
   reasoningMetadata('');
   compactAfterMetadata(0, false);
-  $('title').textContent = sessionMode === 'service' ? 'Select or create a service' : 'Select or create a session';
+  $('title').textContent = 'Select or create a session';
   sessionMetadata();
   serviceView = null; serviceRequest++; $('service-panel').hidden = true;
   loadContext(contextOpen());

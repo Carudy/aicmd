@@ -2,42 +2,32 @@
 // ── Sidebar mode and the service view ──────────────────────
 function validMode(mode) { return mode === 'service' ? 'service' : 'chat'; }
 
+// One list, so the sidebar has no mode. The service areas follow the session that
+// is open, not a tab: a service row shows its state, and opening it reveals the
+// panel however the reader got there.
 function applyModeUI() {
-  const service = sessionMode === 'service';
-  $('tab-chat').setAttribute('aria-selected', String(!service));
-  $('tab-service').setAttribute('aria-selected', String(service));
-  $('tab-chat').classList.toggle('selected', !service);
-  $('tab-service').classList.toggle('selected', service);
-  $('sessions').setAttribute('aria-label', service ? 'Services' : 'Chat sessions');
+  const service = selectedMode === 'service';
+  $('sessions').setAttribute('aria-label', 'Sessions');
   if (!service) { $('service-panel').hidden = true; serviceView = null; serviceError = ''; }
   else { paintService(); if (selected) loadService().catch(() => {}); }
   if (!selected) {
-    $('title').textContent = service ? 'Select or create a service' : 'Select or create a session';
+    $('title').textContent = 'Select or create a session';
     paintEmpty();
   }
-}
-
-function setMode(mode, { url = true, load = true } = {}) {
-  sessionMode = validMode(mode);
-  applyModeUI();
-  if (url && !selected) setDashboardURL(sessionMode, false);
-  if (load) sessions(true).catch(error);
 }
 
 function paintEmpty() {
   if (selected) return;
   const empty = text('div', '', 'empty');
-  if (sessionMode === 'service') {
-    empty.append(text('h3', 'Resident services'), text('p', 'A service wakes on its own schedule, probes the world, and reports only when something changed. Select one to inspect it, or create one above.'));
-  } else {
-    empty.append(text('h3', 'Best partner, PAI!'), text('p', 'Open a named session to start working with PAI.'));
-  }
+  empty.append(text('h3', 'Best partner, PAI!'), text('p', 'Open a named session to start working with PAI. A service run on its own schedule shows its state in this list.'));
   $('history').replaceChildren(empty);
 }
 
 // The dashboard paths carry the sidebar mode, matching the rule that the URL is
 // the only authority for what the page shows.
-function dashboardPath(mode) { return validMode(mode) === 'service' ? '/dashboard/service' : '/dashboard'; }
+// One dashboard, one list. The old /dashboard/service URL still routes here so a
+// bookmark from the tabbed sidebar keeps working.
+function dashboardPath() { return '/dashboard'; }
 function routeFromURL() {
   const path = globalThis.location.pathname || '/';
   const match = path.match(/^\/session\/([^/]+)$/);
@@ -48,7 +38,7 @@ function routeFromURL() {
 }
 
 async function loadService() {
-  if (!selected || sessionMode !== 'service') { serviceView = null; serviceError = ''; paintService(); return; }
+  if (!selected || selectedMode !== 'service') { serviceView = null; serviceError = ''; paintService(); return; }
   const request = ++serviceRequest, name = selected;
   try {
     const view = await api('service?name=' + encodeURIComponent(name));

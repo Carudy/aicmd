@@ -251,7 +251,6 @@ async function createSession(e) {
   try {
     const meta = await api('create', body);
     closeCreate();
-    setMode('chat', {url:false, load:false});
     await sessions(true);
     if (version === generation) await select(meta.name, meta.cwd);
   } catch (err) { error(err); }
@@ -276,7 +275,6 @@ async function createService(e) {
   try {
     const view = await api('service', body);
     closeCreate();
-    setMode('service', {url:false, load:false});
     await sessions(true);
     if (version === generation) await select(view.name, view.cwd);
     await loadService();

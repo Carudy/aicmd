@@ -186,7 +186,7 @@ function connect() {
     if (['snapshot','busy','awaiting','done','terminate','stopped','suspended','parked','prompt','prompt_replied','user','session'].includes(event.type)) scheduleHistory();
     // The service bar is a durable view, not a transcript card: refresh it on every
     // event so its state and next wake track the scheduler, not only history loads.
-    if (sessionMode === 'service') scheduleService();
+    if (selectedMode === 'service') scheduleService();
     scheduleContext();
   };
   stream.onerror = () => {

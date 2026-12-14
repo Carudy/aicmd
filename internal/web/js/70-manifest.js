@@ -317,12 +317,10 @@ function paintService() {
   const panel = $('service-panel');
   // The bar exists only for a selected service. It is never hidden by a failed
   // refresh: a stable bar with an explanation beats one that blinks in and out.
-  // The tab may disagree with the open session (browsing Services while a chat
-  // is selected), and the bar is about the session, so both must agree.
-  // A group view covers the conversation, including this bar. The bar describes a
-  // service, and leaving it up showed that service's watchers and manifest inside
-  // a group that has neither.
-  if (groupName || sessionMode !== 'service' || selectedMode !== 'service' || !selected) { panel.hidden = true; controls(); return; }
+  // The bar is about the open session, so it follows the session's kind. A group
+  // view covers the conversation, including this bar: leaving it up showed that
+  // service's watchers and manifest inside a group that has neither.
+  if (groupName || selectedMode !== 'service' || !selected) { panel.hidden = true; controls(); return; }
   panel.hidden = false;
 
   const badge = $('service-state');

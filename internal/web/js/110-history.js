@@ -69,6 +69,6 @@ async function refreshHistory() {
   if (refreshing) { refreshAgain = true; return; }
   refreshing = true;
   try { do { refreshAgain = false; if (selected) await loadHistory(true); } while (refreshAgain); }
-  catch (e) { error(e); } finally { refreshing = false; if (sessionMode === 'service') scheduleService(); }
+  catch (e) { error(e); } finally { refreshing = false; if (selectedMode === 'service') scheduleService(); }
 }
 function scheduleHistory() { clearTimeout(refreshTimer); refreshTimer = setTimeout(refreshHistory, 150); }

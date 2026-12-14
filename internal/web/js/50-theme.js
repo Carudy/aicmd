@@ -183,7 +183,7 @@ function scheduleSessionStateRefresh() {
 }
 async function refreshSessionStates() {
   let page;
-  try { page = await api('sessions?offset=0&limit=100&mode=' + sessionMode); }
+  try { page = await api('sessions?offset=0&limit=100'); }
   catch (_) { return; }
   const byName = new Map((page.sessions || []).map(meta => [meta.name, meta]));
   for (const row of $('sessions').children) {
@@ -205,7 +205,7 @@ async function sessions(reset = false) {
   if (reset) { sessionOffset = 0; $('sessions').replaceChildren(); }
   $('sessions-status').replaceChildren(spinner(), text('span', 'Loading sessions…'));
   let page;
-  try { page = await api('sessions?offset=' + sessionOffset + '&limit=100&mode=' + sessionMode); }
+  try { page = await api('sessions?offset=' + sessionOffset + '&limit=100'); }
   catch (e) { $('sessions-status').textContent = 'Could not load sessions. Please retry or reload.'; throw e; }
   if (typeof page.default_cwd === 'string') serverCwd = page.default_cwd;
   for (const meta of page.sessions || []) {
@@ -237,6 +237,8 @@ async function sessions(reset = false) {
     $('sessions').append(row);
   }
   sessionOffset += (page.sessions || []).length; $('more-sessions').hidden = sessionOffset >= page.total;
-  $('sessions-status').textContent = sessionOffset ? '' : (sessionMode === 'service' ? 'No services yet. Create one to run on its own schedule.' : 'No saved sessions yet. Create a named session above.');
+  // One list holds both kinds. A service row carries a second line with its state
+  // and next wake; a chat row is just its name.
+  $('sessions-status').textContent = sessionOffset ? '' : 'No saved sessions yet. Create one above.';
   return page.sessions || [];
 }
