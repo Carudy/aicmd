@@ -382,6 +382,14 @@ func (m *Manager) EditService(name, manifest string, approveCommands bool) (Serv
 	}
 	m.mu.Lock()
 	m.setResidentLocked(resident{name: view.Name, id: view.ID, spec: view.Spec, res: residencyStopped})
+	// Retire a chat worker that was serving this name before it had a schedule: its
+	// prompt head carries no watcher tools, and residency is what those tools
+	// follow, so the next run must be prepared under the new definition. A busy
+	// worker is left alone; its own teardown rebuilds it.
+	if w := m.entries[view.Name]; w != nil && w.mode != ModeService && w.state != StateBusy && w.state != StateStarting {
+		w.state = StateStopped
+		w.cancel()
+	}
 	m.mu.Unlock()
 	m.diag(Diagnostic{Session: view.Name, Kind: "service", Outcome: "edited",
 		Detail: fmt.Sprintf("%d watcher(s)", len(view.Watchers))})

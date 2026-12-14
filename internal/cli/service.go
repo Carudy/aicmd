@@ -650,13 +650,25 @@ func updateService(store session.Store, name string, manifest *config.ServiceMan
 	if err != nil {
 		return err
 	}
-	if info.Mode != session.ModeService {
-		return fmt.Errorf("%q is not a service", name)
-	}
-	// A service that has never run has no state yet; it is as idle as a stopped
-	// one, so an immediate edit after creation is allowed.
+	// A chat session can become resident: writing a manifest gives it a schedule,
+	// and SetServiceSpec below flips its mode with the same UPDATE. The gate is
+	// therefore "is it idle", not "was it born a service" — the identity a group
+	// membership or a watcher needs is the schedule, and this is what creates it.
+	// A session that never ran has no state yet; it is as idle as a stopped one.
 	if info.State != runner.StateStopped && info.State != "" {
-		return errors.New("stop the service before editing its manifest")
+		return errors.New("stop the session before giving it a schedule")
+	}
+	if info.Mode != session.ModeService && info.Turns > 0 {
+		// Promoting a session that already has a transcript must not rewrite the
+		// role or workspace its history was produced under: every earlier reply was
+		// written by that role in that directory, and a silent swap would leave a
+		// transcript that could not have happened.
+		if manifest.Role != info.Role {
+			return fmt.Errorf("this session has history written by role %q; a schedule cannot change its role (asked for %q)", info.Role, manifest.Role)
+		}
+		if manifest.Workspace != info.Cwd {
+			return fmt.Errorf("this session has history in %s; a schedule cannot move it to %s", info.Cwd, manifest.Workspace)
+		}
 	}
 	if err := store.SetRole(name, manifest.Role); err != nil {
 		return fmt.Errorf("store role: %w", err)

@@ -20,11 +20,12 @@ func (s *sqliteStore) ServiceInfo(name string) (*ServiceInfo, error) {
 	)
 	err := s.db.QueryRow(`
 SELECT name, id, role, model, cwd, title, created_at, updated_at,
-       prompt_tokens, prompt_estimate, mode, state, next_wake, status, spec
+       prompt_tokens, prompt_estimate, mode, state, next_wake, status, spec,
+       (SELECT COUNT(1) FROM turns t WHERE t.name = sessions.name)
 FROM sessions WHERE name = ?`, name).Scan(
 		&info.Name, &info.ID, &info.Role, &info.Model, &info.Cwd, &info.Title,
 		&createdAt, &updatedAt, &info.PromptTokens, &info.PromptEstimate,
-		&info.Mode, &info.State, &nextWake, &info.Status, &info.Spec)
+		&info.Mode, &info.State, &nextWake, &info.Status, &info.Spec, &info.Turns)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("%w: %s", ErrNotFound, name)
 	}
