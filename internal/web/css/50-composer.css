@@ -7,9 +7,12 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    align-self: center;
+    /* Top-left of the composer, larger than the text it folds. */
+    align-self: flex-start;
     flex: 0 0 auto;
-    padding: 4px 6px;
+    padding: 0 6px;
+    font-size: 16px;
+    line-height: 1.2;
     color: var(--muted);
     background: none;
     border-color: transparent;
@@ -43,6 +46,10 @@
 #composer.composer-compact .composer-row {
     flex-direction: row;
     align-items: center;
+}
+
+#composer.composer-compact .composer-options {
+    align-self: center;
 }
 
 #composer.composer-compact textarea {

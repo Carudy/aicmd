@@ -1896,6 +1896,13 @@ func TestServiceNormalizeAPI(t *testing.T) {
 	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "report_interval was removed") {
 		t.Fatalf("removed key = %d %s", w.Code, w.Body.String())
 	}
+
+	// A draft with no goal yet is still normalizable: the editor round-trips the
+	// TOML into form state, and saving is what validates.
+	w = request(h, http.MethodPost, "/api/service/normalize", `{"manifest":"[service]\nrole = \"devops\"\nworkspace = \"/w\"\n"}`, nil, "http://pai.test")
+	if w.Code != http.StatusOK {
+		t.Fatalf("goal-less draft = %d %s", w.Code, w.Body.String())
+	}
 }
 
 func TestServiceCreateAPI(t *testing.T) {

@@ -768,7 +768,9 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fail(w, 400, "manifest is required")
 			return
 		}
-		manifest, err := config.ParseServiceManifest([]byte(body.Manifest))
+		// The editor normalizes raw TOML into form state, so a draft that is not
+		// saveable yet (no goal, say) still round-trips; the write paths validate.
+		manifest, err := config.ParseServiceDraft([]byte(body.Manifest))
 		if err != nil {
 			fail(w, 400, err.Error())
 			return

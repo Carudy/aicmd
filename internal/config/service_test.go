@@ -79,6 +79,27 @@ func TestParseServiceManifest(t *testing.T) {
 	}
 }
 
+// The editor's TOML round trip runs on drafts that are not saveable yet: a freshly
+// promoted session opens the editor with an empty goal. ParseServiceDraft decodes
+// that; ParseServiceManifest still refuses to save it.
+func TestParseServiceDraftRoundTripsAnIncompleteManifest(t *testing.T) {
+	draft := "[service]\nrole = \"devops\"\nworkspace = \"/srv/w\"\n\n[[watcher]]\nname = \"tick\"\ninterval = \"30s\"\n"
+	m, err := ParseServiceDraft([]byte(draft))
+	if err != nil {
+		t.Fatalf("a draft with no goal must decode: %v", err)
+	}
+	if m.Goal != "" || m.Role != "devops" || len(m.Watchers) != 1 {
+		t.Fatalf("draft = %+v", m)
+	}
+	if _, err := ParseServiceManifest([]byte(draft)); err == nil {
+		t.Fatal("saving a goal-less manifest must still be refused")
+	}
+	// A broken watcher is still reported, so a typo is not hidden by the leniency.
+	if _, err := ParseServiceDraft([]byte("[service]\nrole = \"devops\"\n[[watcher]]\nname = \"Bad Name\"\ninterval = \"30s\"\n")); err == nil {
+		t.Fatal("an invalid watcher name was accepted in a draft")
+	}
+}
+
 func TestServiceManifestRejectsBadInput(t *testing.T) {
 	cases := []struct {
 		name string

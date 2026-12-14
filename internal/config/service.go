@@ -138,6 +138,42 @@ type watchSection struct {
 	Severity    string `toml:"severity,omitempty"` // deprecated alias
 }
 
+// ParseServiceDraft decodes a manifest without requiring every field, for the
+// manifest editor: it round-trips raw TOML into form state while the draft is
+// still incomplete (a freshly promoted session has no goal yet). Saving always
+// goes through ParseServiceManifest, which still enforces every rule.
+func ParseServiceDraft(data []byte) (*ServiceManifest, error) {
+	var raw serviceFile
+	meta, err := toml.Decode(string(data), &raw)
+	if err != nil {
+		return nil, fmt.Errorf("parse service manifest: %w", err)
+	}
+	for _, key := range meta.Undecoded() {
+		switch key.String() {
+		case "service.report_interval", "service.report_on_change":
+			return nil, fmt.Errorf("%s was removed; add a timer [[watcher]] with a prompt instead", key)
+		}
+	}
+	manifest := &ServiceManifest{
+		Goal:      strings.TrimSpace(raw.Service.Goal),
+		Role:      strings.TrimSpace(raw.Service.Role),
+		Workspace: strings.TrimSpace(raw.Service.Workspace),
+	}
+	for _, w := range raw.Watchers {
+		spec, err := normalizeWatcher(w)
+		if err != nil {
+			return nil, err
+		}
+		manifest.Watchers = append(manifest.Watchers, spec)
+	}
+	encoded, err := MarshalServiceManifest(manifest)
+	if err != nil {
+		return nil, err
+	}
+	manifest.JSON = encoded
+	return manifest, nil
+}
+
 // ParseServiceManifest parses and validates a manifest file.
 func ParseServiceManifest(data []byte) (*ServiceManifest, error) {
 	var raw serviceFile
