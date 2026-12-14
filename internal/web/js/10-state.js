@@ -41,7 +41,6 @@ const DIAGNOSTIC_LIMIT = 500;
 let diagnosticsStream = null;
 let serviceExpanded = false;
 let serverCwd = '';
-let createMode = 'chat';
 // Reconnect delay for the event stream: back off while the server is unreachable
 // (or a session has no live worker) instead of hammering it every few seconds.
 let retryDelay = 2500;

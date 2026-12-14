@@ -494,9 +494,9 @@
                     <h2 id="create-title">New session</h2>
                     <button id="close-create" type="button" title="Close" aria-label="Close">✕</button>
                 </header>
-                <div id="create-tabs" class="session-tabs" role="tablist" aria-label="New session mode">
-                    <button id="create-tab-chat" type="button" role="tab" aria-selected="true">Chat</button
-                    ><button id="create-tab-service" type="button" role="tab" aria-selected="false">Service</button>
+                <div id="create-tabs" class="session-tabs" role="tablist" aria-label="New session mode" hidden>
+                    <button id="create-tab-chat" type="button" role="tab" aria-selected="true" hidden>Chat</button
+                    ><button id="create-tab-service" type="button" role="tab" aria-selected="false" hidden>Service</button>
                 </div>
                 <form id="new-session" class="create-form">
                     <label for="session-name">Name</label>
@@ -522,50 +522,36 @@
                             aria-label="Role"
                         ></div>
                     </fieldset>
+                    <!-- A schedule is an option on one form. Closed, the form makes an
+                         ordinary session; open with a goal, it makes a service. The
+                         shared fields above stay the same either way. -->
+                    <details id="resident-fields" class="create-resident">
+                        <summary>Run on its own schedule (watchers)</summary>
+                        <div id="create-service-tabs" class="session-tabs" role="tablist" aria-label="Manifest editor">
+                            <button id="create-service-tab-form" type="button" role="tab" aria-selected="true">Form</button
+                            ><button id="create-service-tab-toml" type="button" role="tab" aria-selected="false">TOML</button>
+                        </div>
+                        <div id="create-service-form-panel" class="service-form">
+                            <label for="create-service-goal">Goal</label>
+                            <textarea id="create-service-goal" rows="3" placeholder="What should this service do?"></textarea>
+                            <label for="create-service-workspace">Workspace</label>
+                            <input id="create-service-workspace" placeholder="Defaults to the working directory above" autocomplete="off" />
+                            <div class="watcher-form-head">
+                                <span>Watchers</span>
+                                <button id="create-service-add-watcher" type="button">+ Add watcher</button>
+                            </div>
+                            <div id="create-service-watchers" class="watcher-cards"></div>
+                        </div>
+                        <div id="create-service-toml-panel" hidden>
+                            <label for="service-manifest">Manifest (TOML)</label>
+                            <textarea id="service-manifest" rows="16" spellcheck="false"></textarea>
+                        </div>
+                        <label class="check" for="service-approve">
+                            <input id="service-approve" type="checkbox" />
+                            Pre-approve command watchers (otherwise the first run asks for confirmation)
+                        </label>
+                    </details>
                     <button id="create-session" class="primary" type="submit">Create</button>
-                </form>
-                <form id="new-service" class="create-form" hidden>
-                    <label for="service-name">Name</label>
-                    <input id="service-name" maxlength="256" placeholder="Service name" required />
-                    <div class="manifest-grid">
-                        <label for="create-service-model">Model
-                            <input id="create-service-model" list="create-service-model-options" placeholder="Defaults to the configured model" autocomplete="off" />
-                        </label>
-                        <label for="create-service-reasoning">Reasoning
-                            <select id="create-service-reasoning" title="Extended thinking effort for the new service"></select>
-                        </label>
-                    </div>
-                    <datalist id="create-service-model-options"></datalist>
-                    <div id="create-service-tabs" class="session-tabs" role="tablist" aria-label="Manifest editor">
-                        <button id="create-service-tab-form" type="button" role="tab" aria-selected="true">Form</button
-                        ><button id="create-service-tab-toml" type="button" role="tab" aria-selected="false">TOML</button>
-                    </div>
-                    <div id="create-service-form-panel" class="service-form">
-                        <label for="create-service-goal">Goal</label>
-                        <textarea id="create-service-goal" rows="3" placeholder="What should this service do?" required></textarea>
-                        <div class="manifest-grid">
-                            <label for="create-service-role">Role
-                                <select id="create-service-role"></select>
-                            </label>
-                            <label for="create-service-workspace">Workspace
-                                <input id="create-service-workspace" placeholder="/path/to/project" autocomplete="off" required />
-                            </label>
-                        </div>
-                        <div class="watcher-form-head">
-                            <span>Watchers</span>
-                            <button id="create-service-add-watcher" type="button">+ Add watcher</button>
-                        </div>
-                        <div id="create-service-watchers" class="watcher-cards"></div>
-                    </div>
-                    <div id="create-service-toml-panel" hidden>
-                        <label for="service-manifest">Manifest (TOML)</label>
-                        <textarea id="service-manifest" rows="16" spellcheck="false"></textarea>
-                    </div>
-                    <label class="check" for="service-approve">
-                        <input id="service-approve" type="checkbox" />
-                        Pre-approve command watchers (otherwise the first run asks for confirmation)
-                    </label>
-                    <button id="create-service" class="primary" type="submit">Create service</button>
                 </form>
             </div>
         </div>

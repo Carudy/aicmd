@@ -240,6 +240,9 @@ async function createSession(e) {
   const name = $('session-name').value.trim(), cwd = $('session-cwd').value.trim();
   if (!name) { error(new Error('Enter a session name')); return; }
   if (/[\x00-\x1f\x7f]/.test(cwd)) { error(new Error('Working directory must not contain control characters')); return; }
+  // One form, two resources. The schedule section decides which, and the server
+  // validates either way: a service manifest has its own required fields.
+  if (wantsService()) { await createResident(name); return; }
   const model = normalizeModel($('create-model').value), reasoning = $('create-reasoning').value;
   // Omit unset settings so the request stays the older {name, working_dir, role}
   // shape and the server keeps its configured defaults.
@@ -256,22 +259,22 @@ async function createSession(e) {
   } catch (err) { error(err); }
   finally { creating = false; $('create-session').disabled = false; }
 }
-// A service is created from the shared form/TOML editor. The server runs the
-// same validation either way. Ticking the box pre-approves its command watchers;
-// without it each probe waits for a grant in the panel.
-async function createService(e) {
-  e.preventDefault(); if (creating) return;
-  const name = $('service-name').value.trim();
+// A resident session is created from the same form: the shared name, model,
+// reasoning, role, and working directory above, plus the schedule section. The
+// server runs its own validation either way. Ticking the box pre-approves command
+// watchers; without it each probe waits for a grant in the panel.
+async function createResident(name) {
   let manifest;
-  try { manifest = serviceEditorManifest(serviceEditors.create); }
-  catch (err) { error(err); return; }
-  if (!name) { error(new Error('Enter a service name')); return; }
+  try {
+    syncCreateDraft();
+    manifest = serviceEditorManifest(serviceEditors.create);
+  } catch (err) { error(err); return; }
   const version = generation;
   const body = {name, manifest, approve_commands: $('service-approve').checked};
-  const model = normalizeModel($('create-service-model').value), reasoning = $('create-service-reasoning').value;
+  const model = normalizeModel($('create-model').value), reasoning = $('create-reasoning').value;
   if (model) body.model = model;
   if (reasoning) body.reasoning = reasoning;
-  creating = true; $('create-service').disabled = true; $('error').textContent = '';
+  creating = true; $('create-session').disabled = true; $('error').textContent = '';
   try {
     const view = await api('service', body);
     closeCreate();
@@ -279,7 +282,7 @@ async function createService(e) {
     if (version === generation) await select(view.name, view.cwd);
     await loadService();
   } catch (err) { error(err); }
-  finally { creating = false; $('create-service').disabled = false; }
+  finally { creating = false; $('create-session').disabled = false; }
 }
 function composerKey(e) {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); if (!$('send').disabled) action('send'); }

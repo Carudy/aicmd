@@ -7,6 +7,9 @@ function serviceEditorEl(editor, part) {
   const p = editor.prefix;
   switch (part) {
     case 'goal': return $(p + '-goal');
+    // Only the edit dialog has these two: the create form shares one Role grid
+    // and one working directory with the ordinary session fields, so a second
+    // copy would be ambiguous the moment someone changed one of them.
     case 'role': return $(p + '-role');
     case 'workspace': return $(p + '-workspace');
     case 'watchers': return $(p + '-watchers');
@@ -118,11 +121,21 @@ function paintServiceEditor(editor) {
   const draft = editor.draft;
   const goal = serviceEditorEl(editor, 'goal');
   if (goal) goal.value = draft.goal || '';
+  // The edit dialog owns a workspace field; the create form uses the shared
+  // working-directory input, so there is nothing to paint here for it.
   const workspace = serviceEditorEl(editor, 'workspace');
   if (workspace) workspace.value = draft.workspace || '';
   const role = serviceEditorEl(editor, 'role');
-  paintServiceRoleOptions(role, draft.role);
-  if (role) draft.role = role.value;
+  if (role) {
+    paintServiceRoleOptions(role, draft.role);
+    draft.role = role.value;
+  } else if (editor.id === 'create') {
+    // One form, one role: the radio grid above the schedule section is the
+    // choice. A role that came from a manifest is pushed into that grid when it is
+    // an option there, so the two views cannot disagree about what will be saved.
+    if (draft.role) setSelectedRole(draft.role);
+    draft.role = selectedRole() || draft.role || serviceDefaultRole || '';
+  }
   renderServiceWatcherCards(editor);
   paintServiceEditorMode(editor);
 }
@@ -243,6 +256,26 @@ function openCreateServiceEditor() {
   paintServiceEditor(editor);
   const input = serviceEditorEl(editor, 'tomlInput');
   if (input) input.value = serviceDraftToTOML(editor.draft);
+}
+
+// The create form turns into a service form when its schedule section is opened
+// AND a goal is written. The goal is the signal because a service without one has
+// nothing to wake for, so an opened section alone stays an ordinary session.
+function wantsService() {
+  const box = $('resident-fields');
+  if (!box || !box.open) return false;
+  return !!String($('create-service-goal').value || '').trim();
+}
+
+// Fill the manifest draft from the shared fields, so what the form shows is what
+// will be sent. Called before validating or serializing on create.
+function syncCreateDraft() {
+  const editor = serviceEditors.create;
+  if (!editor.draft) editor.draft = blankServiceDraft();
+  editor.draft.goal = $('create-service-goal').value;
+  editor.draft.role = selectedRole() || editor.draft.role || '';
+  editor.draft.workspace = ($('create-service-workspace').value.trim() || $('session-cwd').value.trim() || serverCwd || '');
+  return editor.draft;
 }
 
 // Editing is a dialog rather than an inline box: the manifest is one text, so a

@@ -24,13 +24,6 @@ async function models() {
     option.value = model;
     return option;
   }));
-  if ($('create-service-model-options')) {
-    $('create-service-model-options').replaceChildren(...modelList.map(model => {
-      const option = text('option', model);
-      option.value = model;
-      return option;
-    }));
-  }
   modelControls();
 }
 // A datalist filters its suggestions by the field's current value, which hides

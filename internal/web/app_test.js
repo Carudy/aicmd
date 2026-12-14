@@ -1769,17 +1769,29 @@ async function verifyServiceMode() {
   p.run('applyServiceExpanded(false)');
   assert.equal(p.get('service-body').hidden, true, 'the chevron collapses it again');
 
-  // The create panel has one form per mode. The service editor opens in Form
-  // mode, with a TOML view generated from the same draft.
+  // The create panel is one form. Its schedule section decides whether submitting
+  // makes an ordinary session or a service, so the button names the result before
+  // the click rather than after.
   p.run("serviceRoles=['devops','latex']; serviceDefaultRole='devops'");
-  p.run("openCreate('service')");
+  p.run("api=async()=>({roles:['devops','latex'],default_role:'devops'})");
+  await p.run('roles()');
+  p.run('openCreate()');
   assert.equal(p.get('create-panel').hidden, false);
-  assert.equal(p.get('new-service').hidden, false, 'the service form is shown');
-  assert.equal(p.get('new-session').hidden, true, 'the chat form is hidden');
+  assert.equal(p.get('create-session').textContent, 'Create', 'a closed schedule section makes an ordinary session');
+  assert.equal(p.run("serviceEditors.create.draft.role"), 'devops', 'the shared role grid seeds the draft');
+  p.run("$('resident-fields').open = true");
+  assert.equal(p.get('create-session').textContent, 'Create', 'an opened section without a goal is still a session');
+  p.run("$('create-service-goal').value = 'Watch river'; painterCreateMode()");
+  assert.equal(p.get('create-session').textContent, 'Create service', 'a goal turns the form into a service form');
   assert.equal(p.get('create-service-form-panel').hidden, false, 'Form is the default service editor');
   assert.equal(p.get('create-service-toml-panel').hidden, true);
   assert.match(p.get('service-manifest').value, /\[service\]/, 'the TOML view is generated from the draft');
-  assert.equal(p.get('create-service-role').value, 'devops', 'the default role seeds the form');
+
+  // The workspace falls back to the shared working directory, so the form never
+  // asks the same question twice.
+  p.run("$('session-cwd').value = '/srv/river'");
+  p.run('syncCreateDraft()');
+  assert.equal(p.run('serviceEditors.create.draft.workspace'), '/srv/river', 'the shared working directory seeds the workspace');
 
   p.run("(()=>{const e=serviceEditors.create; e.draft.goal='Watch river'; e.draft.workspace='/srv/river';})()");
   p.get('create-service-add-watcher').onclick();
@@ -1813,11 +1825,8 @@ async function verifyServiceMode() {
   await p.run("setServiceEditorMode(serviceEditors.create,'form')");
   assert.equal(p.get('create-service-form-panel').hidden, false);
   assert.equal(p.run('serviceEditors.create.draft.watchers[0].name'), 'probe', 'the raw TOML populated the form');
-  assert.equal(p.get('create-service-role').value, 'latex', 'a role from the manifest is preserved');
+  assert.equal(p.run('selectedRole()'), 'latex', 'a role from the manifest is pushed into the shared grid');
 
-  p.run("switchCreateMode('chat')");
-  assert.equal(p.get('new-session').hidden, false, 'switching tabs shows the chat form');
-  assert.equal(p.get('new-service').hidden, true);
   p.run('closeCreate()');
   assert.equal(p.get('create-panel').hidden, true);
 }

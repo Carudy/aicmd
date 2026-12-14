@@ -118,6 +118,23 @@
     display: none;
 }
 
+/* The schedule section: closed, the form makes an ordinary session, so it must
+   read as an option rather than as a step that is missing its fields. */
+.create-resident > summary {
+    cursor: pointer;
+    padding: 6px 0;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.create-resident > summary::marker {
+    color: var(--muted);
+}
+
+.create-resident[open] > summary {
+    margin-bottom: 4px;
+    color: var(--ink);
+}
 .create-form textarea {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 12px;

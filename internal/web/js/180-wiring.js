@@ -16,11 +16,13 @@ $('session-model').onblur = () => setTimeout(closeModelOptions, 120);
 $('session-model').onkeydown = event => { if (event.key === 'Escape') closeModelOptions(); };
 $('session-role-select').onchange = () => { roleDirty = true; controls(); };
 $('new-session').onsubmit = createSession;
-$('new-service').onsubmit = createService;
+// Opening the schedule section turns the form into a service form, so the button
+// says which one it will create and a reader is never surprised by the result.
+$('resident-fields').ontoggle = () => { if ($('resident-fields').open && !serviceEditors.create.draft) openCreateServiceEditor(); painterCreateMode(); };
+$('create-service-goal').oninput = () => painterCreateMode();
+$('session-role').onchange = () => { if (serviceEditors.create.draft) serviceEditors.create.draft.role = selectedRole(); };
 $('open-create').onclick = () => openCreate();
 $('close-create').onclick = closeCreate;
-$('create-tab-chat').onclick = () => switchCreateMode('chat');
-$('create-tab-service').onclick = () => switchCreateMode('service');
 $('refresh-service').onclick = () => { loadService().catch(error); };
 $('service-collapse').onclick = () => applyServiceExpanded(!serviceExpanded);
 $('service-edit').onclick = openServiceEdit;

@@ -1,32 +1,21 @@
 // 80-controls — create panel, trust switches, and the composer
 // ── Create panel ───────────────────────────────────────────
-function paintCreateTabs() {
-  for (const mode of ['chat', 'service']) {
-    const tab = $('create-tab-' + mode);
-    tab.setAttribute('aria-selected', String(mode === createMode));
-    tab.classList.toggle('selected', mode === createMode);
-  }
-  $('new-session').hidden = createMode !== 'chat';
-  $('new-service').hidden = createMode !== 'service';
+// One form, one submit. Whether it makes an ordinary session or a service is a
+// property of what was filled in, not a tab the reader has to pick first; see
+// wantsService() for the rule.
+function painterCreateMode() {
+  const resident = wantsService();
+  $('create-session').textContent = resident ? 'Create service' : 'Create';
 }
-function openCreate(mode = sessionMode) {
-  createMode = validMode(mode);
-  paintCreateTabs();
+function openCreate() {
   $('create-panel').hidden = false;
-  if (createMode === 'service') {
-    openCreateServiceEditor();
-    $('service-name').focus();
-  } else {
-    if (!$('session-cwd').value) $('session-cwd').value = serverCwd || '';
-    $('session-name').focus();
-  }
+  $('resident-fields').open = false;
+  if (!$('session-cwd').value) $('session-cwd').value = serverCwd || '';
+  openCreateServiceEditor();
+  painterCreateMode();
+  $('session-name').focus();
 }
 function closeCreate() { $('create-panel').hidden = true; }
-function switchCreateMode(mode) {
-  createMode = validMode(mode);
-  paintCreateTabs();
-  if (createMode === 'service' && !serviceEditors.create.draft) openCreateServiceEditor();
-}
 
 function controls() {
   const ready = !!selected, filled = !!$('message').value.trim();
@@ -132,7 +121,6 @@ function fillReasoningOptions(select, options, current) {
 }
 function createReasoningOptions(options, current) {
   fillReasoningOptions($('create-reasoning'), options, current);
-  fillReasoningOptions($('create-service-reasoning'), options, current);
 }
 function reasoningMetadata(value) {
   savedReasoning = typeof value === 'string' ? value.trim() : '';
