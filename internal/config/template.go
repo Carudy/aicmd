@@ -122,6 +122,14 @@ elide_keep_read_turns = 25
 # summarize_after_tokens = 200000
 
 [tool]
+# Web search backend: brave or tavily. Empty tries brave first, then tavily,
+# whichever has a key. A provider that fails (bad key, quota) falls back to the
+# other and the result names which one answered.
+# search_provider = "brave"
+# Keys; an environment variable is the fallback when the key is empty.
+# brave_api_key  = "BSA-…"   (env BRAVE_SEARCH_KEY or BRAVE_API_KEY)
+# tavily_api_key = "tvly-…"  (env TAVILY_API_KEY)
+
 # Keyless academic search: arxiv (default) or crossref.
 # papersearch_source = "arxiv"
 # Optional contact sent to Crossref's polite pool; not an API key.
@@ -293,9 +301,14 @@ func ResetTemplate(path string) error {
 			}
 		}
 	}
-	if raw.Tool.TavilyAPIKey != "" {
-		if err := SetScalar(path, "tool", "tavily_api_key", strconv.Quote(raw.Tool.TavilyAPIKey)); err != nil {
-			return err
+	for _, key := range []struct{ name, value string }{
+		{"brave_api_key", raw.Tool.BraveAPIKey},
+		{"tavily_api_key", raw.Tool.TavilyAPIKey},
+	} {
+		if key.value != "" {
+			if err := SetScalar(path, "tool", key.name, strconv.Quote(key.value)); err != nil {
+				return err
+			}
 		}
 	}
 	// A conn token is a credential like any other: resetting settings must not

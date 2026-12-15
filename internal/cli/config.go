@@ -42,6 +42,8 @@ var configKeys = map[string]configKey{
 	"session.max_turns":              {section: "session", key: "max_turns", kind: "int"},
 	"session.recap_turns":            {section: "session", key: "recap_turns", kind: "int"},
 	"session.rewind_backup":          {section: "session", key: "rewind_backup", kind: "bool"},
+	"search_provider":                {section: "tool", key: "search_provider", kind: "search_provider"},
+	"brave_api_key":                  {section: "tool", key: "brave_api_key", kind: "string", secret: true},
 	"tavily_api_key":                 {section: "tool", key: "tavily_api_key", kind: "string", secret: true},
 	"papersearch_source":             {section: "tool", key: "papersearch_source", kind: "paper_source"},
 	"papersearch_email":              {section: "tool", key: "papersearch_email", kind: "string"},
@@ -365,6 +367,16 @@ func configValue(cfg *config.UserConfig, name string, reveal bool) string {
 		return strconv.Itoa(cfg.SessionRecapTurns)
 	case "session.rewind_backup":
 		return strconv.FormatBool(cfg.SessionRewindBackup)
+	case "search_provider":
+		if cfg.SearchProvider == "" {
+			return "auto"
+		}
+		return cfg.SearchProvider
+	case "brave_api_key":
+		if reveal {
+			return cfg.BraveAPIKey
+		}
+		return config.SecretHint(cfg.BraveAPIKey)
 	case "tavily_api_key":
 		if reveal {
 			return cfg.TavilyAPIKey
@@ -429,6 +441,15 @@ func formatConfigValue(kind, raw string) (string, error) {
 		raw = strings.ToLower(strings.TrimSpace(raw))
 		if raw != "arxiv" && raw != "crossref" {
 			return "", fmt.Errorf("expected arxiv or crossref, got %q", raw)
+		}
+		return strconv.Quote(raw), nil
+	case "search_provider":
+		raw = strings.ToLower(strings.TrimSpace(raw))
+		if raw == "auto" || raw == "" {
+			return `""`, nil
+		}
+		if raw != "brave" && raw != "tavily" {
+			return "", fmt.Errorf("expected brave or tavily, got %q", raw)
 		}
 		return strconv.Quote(raw), nil
 	case "string":

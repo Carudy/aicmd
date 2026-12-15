@@ -241,6 +241,10 @@ type tomlConfig struct {
 		SummarizeAfterTokens int `toml:"summarize_after_tokens"`
 	} `toml:"context"`
 	Tool struct {
+		// SearchProvider picks a web search backend: "brave" or "tavily". Empty
+		// tries brave first, then tavily, whichever has a key.
+		SearchProvider    string   `toml:"search_provider"`
+		BraveAPIKey       string   `toml:"brave_api_key"`
 		TavilyAPIKey      string   `toml:"tavily_api_key"`
 		PaperSearchSource string   `toml:"papersearch_source"`
 		PaperSearchEmail  string   `toml:"papersearch_email"`
@@ -314,6 +318,8 @@ type UserConfig struct {
 	// enforces it, and a provider that does not understand the field may reject
 	// the request.
 	JSONSchema        bool
+	SearchProvider    string
+	BraveAPIKey       string
 	TavilyAPIKey      string
 	PaperSearchSource string
 	// PaperSearchEmail optionally identifies Crossref requests for its polite pool.
@@ -401,6 +407,7 @@ func (cfg *UserConfig) Redacted() *UserConfig {
 		}
 	}
 	dup.TavilyAPIKey = MaskSecret(cfg.TavilyAPIKey)
+	dup.BraveAPIKey = MaskSecret(cfg.BraveAPIKey)
 	dup.Conn.Token = MaskSecret(cfg.Conn.Token)
 	return &dup
 }
@@ -507,7 +514,9 @@ func (cfg *UserConfig) fromTOML(raw *tomlConfig) {
 	cfg.MaxOutputTokens = max(raw.App.MaxOutputTokens, 0)
 	cfg.JSONSchema = raw.App.JSONSchema
 	cfg.Interactive = raw.App.Interactive
-	cfg.TavilyAPIKey = raw.Tool.TavilyAPIKey
+	cfg.SearchProvider = strings.ToLower(strings.TrimSpace(raw.Tool.SearchProvider))
+	cfg.BraveAPIKey = strings.TrimSpace(raw.Tool.BraveAPIKey)
+	cfg.TavilyAPIKey = strings.TrimSpace(raw.Tool.TavilyAPIKey)
 	if raw.Tool.PaperSearchSource != "" {
 		cfg.PaperSearchSource = strings.ToLower(strings.TrimSpace(raw.Tool.PaperSearchSource))
 	}

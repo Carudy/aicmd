@@ -471,36 +471,32 @@ func runMail(_ context.Context, _ *config.UserConfig, rt *Runtime, reason string
 // runWebsearch searches the web for current information. A search failure is
 // non-fatal: the error is fed back so the agent can adapt.
 func runWebsearch(ctx context.Context, cfg *config.UserConfig, rt *Runtime, reason string, payload json.RawMessage) (string, error) {
-	var query string
-	if err := json.Unmarshal(payload, &query); err != nil {
+	req, err := tool.DecodeSearchRequest(payload)
+	if err != nil {
 		return "", fmt.Errorf("websearch payload: %w", err)
 	}
 
 	rt.Observer.ToolCall(core.ToolCall{
 		Name:   "websearch",
-		Detail: query,
+		Detail: req.Query,
 		Reason: reason,
 	})
 
-	sr, err := tool.Search(ctx, query, cfg.TavilyAPIKey)
+	sr, err := tool.Search(ctx, req, tool.SearchKeys{
+		Provider: cfg.SearchProvider,
+		Brave:    cfg.BraveAPIKey,
+		Tavily:   cfg.TavilyAPIKey,
+	})
 	if err != nil {
 		rt.Observer.ToolResult(core.ToolResult{Message: fmt.Sprintf("Web search failed: %v", err)})
-		return fmt.Sprintf("[search error]\nSEARCH QUERY: %s\nERROR: %v", query, err), nil
+		return fmt.Sprintf("[search error]\nSEARCH QUERY: %s\nERROR: %v", req.Query, err), nil
 	}
 
-	// Keep the top few results for agent context.
-	total := len(sr.Results)
-	if total > 3 {
-		sr.Results = sr.Results[:3]
-	}
-
-	// The status says how many were kept, not how many the provider found: "12
-	// results" beside a body holding 3 reads as a truncated answer the model cannot
-	// tell is truncated, and it will cite the missing nine.
-	shown := len(sr.Results)
-	message := fmt.Sprintf("%d results in %.2fs", shown, sr.ResponseTime)
-	if total > shown {
-		message = fmt.Sprintf("%d of %d results in %.2fs", shown, total, sr.ResponseTime)
+	// The provider is asked for the number of results it should show; an answer
+	// that came up shorter than requested is the provider's, not a slice we made.
+	message := fmt.Sprintf("%s · %d results in %.2fs", sr.Provider, len(sr.Results), sr.ResponseTime)
+	if len(sr.Attempted) > 0 {
+		message += " (fell back: " + strings.Join(sr.Attempted, "; ") + ")"
 	}
 	rt.Observer.ToolResult(core.ToolResult{
 		OK:      true,
@@ -509,7 +505,7 @@ func runWebsearch(ctx context.Context, cfg *config.UserConfig, rt *Runtime, reas
 	})
 
 	observation := fmt.Sprintf("SEARCH QUERY: %s\nRESULTS:\n%s",
-		query, searchTruncate(cfg).Apply(sr.Format()))
+		req.Query, searchTruncate(cfg).Apply(sr.Format()))
 	return "[search result]\n" + observation, nil
 }
 

@@ -10,7 +10,7 @@
 
 name        = "websearch"
 brief       = "search the web for current information"
-shape       = "\"<query>\"  (a plain string, not an object)"
+shape       = "\"<query>\"  or  {\"query\": \"…\", \"max_results\": 5, \"depth\": \"basic\"|\"advanced\"}  (max_results 1–10, default 5; a plain query string is enough)"
 description = '''
 Search the web for current information. Use it when you encounter an unfamiliar
 term or tool, when the user asks you to look something up, when you need
@@ -18,4 +18,4 @@ current/latest information (versions, CVEs, news, docs), or when a command fails
 for lack of context. Keep queries concise and keyword-focused, e.g.
 "nginx 429 rate limit config" rather than a full sentence.
 '''
-schema = '"a concise, keyword-focused search query"'
+schema = '"a concise, keyword-focused search query", or {"query": "…", "max_results": 5, "depth": "basic"}'

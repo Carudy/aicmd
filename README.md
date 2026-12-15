@@ -263,7 +263,11 @@ elide_keep_read_turns = 25
 summarize_after_tokens = 200000
 
 [tool]
-tavily_api_key = "your-tavily-key"  # for web search (env TAVILY_API_KEY as fallback)
+# Web search: brave or tavily. Empty (default) tries brave first, then tavily.
+# A provider that fails (bad key, quota) falls back to the other.
+search_provider = "brave"
+brave_api_key = "your-brave-key"     # env BRAVE_SEARCH_KEY or BRAVE_API_KEY
+# tavily_api_key = "your-tavily-key" # env TAVILY_API_KEY
 # Paper search needs no API key. Optional default source and Crossref contact:
 # papersearch_source = "arxiv"      # arxiv | crossref
 # papersearch_email = "you@example.org"
@@ -316,7 +320,8 @@ recap_turns = 3      # recent exchanges echoed when resuming (0 = no recap)
 
 ```bash
 export DEEPSEEK_API_KEY="your-key"
-export TAVILY_API_KEY="your-key"    # for web search
+export BRAVE_SEARCH_KEY="your-key" # web search preference: brave, then tavily
+export TAVILY_API_KEY="your-key"   # fallback web search provider
 
 # pai conn: the server it attaches to, and its token (these win over [conn]).
 export PAI_SERVE_URL="http://127.0.0.1:9384"

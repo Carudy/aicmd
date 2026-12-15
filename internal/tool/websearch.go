@@ -1,81 +1,212 @@
 package tool
 
+// Web search with pluggable providers (Brave, Tavily). The model calls one tool;
+// which provider answers is a configuration and availability question. Brave is
+// preferred because it has its own index and a free tier; Tavily is tried next
+// when Brave is missing, refuses a key, or runs out of quota. A failed provider
+// is named in the result so a degraded search is visible rather than silent.
+
 import (
-	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
-const tavilyURL = "https://api.tavily.com/search"
+// SearchRequest is one web search call. It decodes from a bare query string or
+// an object with options, so a model that only types a query keeps working.
+type SearchRequest struct {
+	Query      string `json:"query"`
+	MaxResults int    `json:"max_results"`
+	// Depth is basic (default) or advanced. Only Tavily has it; Brave ignores it.
+	Depth string `json:"depth"`
+}
 
-// SearchItem is a single result from a web search.
+// searchMaxResults and searchDefaultResults bound the result count. The model
+// can ask for more than the old fixed three — a session that searched the same
+// query five times with paraphrases was compensating for a thin result list.
+const (
+	searchDefaultResults = 5
+	searchMaxResults     = 10
+)
+
+// DecodeSearchRequest parses a websearch payload, then normalizes it.
+func DecodeSearchRequest(payload json.RawMessage) (SearchRequest, error) {
+	var req SearchRequest
+	var query string
+	if err := json.Unmarshal(payload, &query); err == nil {
+		req.Query = query
+	} else if err := json.Unmarshal(payload, &req); err != nil {
+		return SearchRequest{}, errors.New("payload must be a query string or an object with a query field")
+	}
+	if err := req.Normalize(); err != nil {
+		return SearchRequest{}, err
+	}
+	return req, nil
+}
+
+// Normalize trims and bounds the request. Values out of range are clamped, not
+// refused: a slightly enthusiastic max_results should not cost a model round.
+func (r *SearchRequest) Normalize() error {
+	r.Query = strings.TrimSpace(r.Query)
+	if r.Query == "" || utf8.RuneCountInString(r.Query) > 1000 {
+		return errors.New("search query must contain 1..1000 runes")
+	}
+	if r.MaxResults == 0 {
+		r.MaxResults = searchDefaultResults
+	}
+	if r.MaxResults < 1 {
+		r.MaxResults = 1
+	}
+	if r.MaxResults > searchMaxResults {
+		r.MaxResults = searchMaxResults
+	}
+	r.Depth = strings.ToLower(strings.TrimSpace(r.Depth))
+	switch r.Depth {
+	case "", "basic":
+		r.Depth = "basic"
+	case "advanced":
+	default:
+		return fmt.Errorf("search depth must be basic or advanced, got %q", r.Depth)
+	}
+	return nil
+}
+
+// SearchItem is a single result from a web search. Content is a short pointer
+// at the page rather than its text: fetch reads a page the model wants.
 type SearchItem struct {
 	URL     string  `json:"url"`
 	Title   string  `json:"title"`
 	Content string  `json:"content"`
 	Score   float64 `json:"score"`
+	Age     string  `json:"age,omitempty"`
 }
 
-// SearchResult holds the full response from the search API.
+// SearchResult holds the full response from the search API that answered.
 type SearchResult struct {
+	Provider     string       `json:"provider"`
 	Query        string       `json:"query"`
 	Answer       string       `json:"answer"`
 	Results      []SearchItem `json:"results"`
 	ResponseTime float64      `json:"response_time"`
+	// Attempted names providers that failed before this one answered, with the
+	// reason, e.g. "tavily: search API status 432: ...".
+	Attempted []string `json:"attempted,omitempty"`
 }
 
-// Search calls the Tavily search API and returns structured results.
-// apiKey is the preferred key (from config); if empty, $TAVILY_API_KEY is used.
-func Search(ctx context.Context, query, apiKey string) (*SearchResult, error) {
-	if apiKey == "" {
-		apiKey = os.Getenv("TAVILY_API_KEY")
-	}
-	if apiKey == "" {
-		return nil, fmt.Errorf("TAVILY_API_KEY not set (config or environment)")
-	}
+// SearchKeys says which providers are configured and which to prefer.
+// Provider is "brave", "tavily", or empty (auto: brave first, then tavily).
+type SearchKeys struct {
+	Provider string
+	Brave    string
+	Tavily   string
+}
 
-	body := map[string]any{
-		"query":          query,
-		"search_depth":   "basic",
-		"include_answer": true,
-		"max_results":    3,
+// Providers names the configured providers in the order they will be tried.
+// A provider with no key is not configured; a named provider with no key is an
+// error rather than a silent fallthrough.
+func (k SearchKeys) providers() ([]searcher, error) {
+	brave := k.Brave
+	if brave == "" {
+		brave = firstEnv("BRAVE_SEARCH_KEY", "BRAVE_API_KEY")
 	}
-	raw, err := json.Marshal(body)
+	tavily := k.Tavily
+	if tavily == "" {
+		tavily = os.Getenv("TAVILY_API_KEY")
+	}
+	named := strings.ToLower(strings.TrimSpace(k.Provider))
+	build := func(name string) (searcher, error) {
+		switch name {
+		case "brave":
+			if brave == "" {
+				return nil, errors.New("brave is selected but no key is set: set [tool] brave_api_key or BRAVE_SEARCH_KEY")
+			}
+			return &braveSearcher{key: brave}, nil
+		case "tavily":
+			if tavily == "" {
+				return nil, errors.New("tavily is selected but no key is set: set [tool] tavily_api_key or TAVILY_API_KEY")
+			}
+			return &tavilySearcher{key: tavily}, nil
+		}
+		return nil, fmt.Errorf("unknown search provider %q (brave or tavily)", name)
+	}
+	if named != "" {
+		s, err := build(named)
+		if err != nil {
+			return nil, err
+		}
+		return []searcher{s}, nil
+	}
+	var out []searcher
+	for _, name := range []string{"brave", "tavily"} {
+		if name == "brave" && brave == "" {
+			continue
+		}
+		if name == "tavily" && tavily == "" {
+			continue
+		}
+		s, _ := build(name)
+		out = append(out, s)
+	}
+	if len(out) == 0 {
+		return nil, errors.New("no web search provider configured: set [tool] brave_api_key (or BRAVE_SEARCH_KEY) or [tool] tavily_api_key (or TAVILY_API_KEY)")
+	}
+	return out, nil
+}
+
+func firstEnv(names ...string) string {
+	for _, n := range names {
+		if v := strings.TrimSpace(os.Getenv(n)); v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+// searcher is one provider. Search returns the same normalized result shape.
+type searcher interface {
+	Name() string
+	Search(ctx context.Context, req SearchRequest) (*SearchResult, error)
+}
+
+// searchHTTP is the client shared by the providers. It is a variable so tests
+// can point the endpoints at an httptest server.
+var searchHTTP = &http.Client{Timeout: 30 * time.Second}
+
+// Search runs req against the configured providers in order and returns the
+// first answer. A provider that fails is named in Attempted; when every
+// provider fails the joined errors say why. A canceled context stops the
+// fallback at once — another provider cannot help a request that is over.
+func Search(ctx context.Context, req SearchRequest, keys SearchKeys) (*SearchResult, error) {
+	providers, err := keys.providers()
 	if err != nil {
-		return nil, fmt.Errorf("marshal request: %w", err)
+		return nil, err
 	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, tavilyURL, bytes.NewReader(raw))
-	if err != nil {
-		return nil, fmt.Errorf("create request: %w", err)
+	var attempted []string
+	for _, p := range providers {
+		start := time.Now()
+		sr, err := p.Search(ctx, req)
+		if err == nil {
+			sr.Provider = p.Name()
+			sr.Query = req.Query
+			sr.ResponseTime = time.Since(start).Seconds()
+			sr.Attempted = attempted
+			return sr, nil
+		}
+		attempted = append(attempted, fmt.Sprintf("%s: %v", p.Name(), err))
+		if ctx.Err() != nil {
+			break
+		}
 	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+apiKey)
-
-	client := &http.Client{Timeout: 30 * time.Second}
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("search API: %w", err)
+	if len(attempted) == 1 {
+		return nil, fmt.Errorf("%s", attempted[0])
 	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-		return nil, fmt.Errorf("search API status %d: %s", resp.StatusCode, string(msg))
-	}
-
-	var sr SearchResult
-	if err := json.NewDecoder(resp.Body).Decode(&sr); err != nil {
-		return nil, fmt.Errorf("decode response: %w", err)
-	}
-	sr.Query = query
-	return &sr, nil
+	return nil, fmt.Errorf("all search providers failed: %s", strings.Join(attempted, "; "))
 }
 
 // Format returns a markdown-like string suitable as agent context.  If the
@@ -84,6 +215,13 @@ func Search(ctx context.Context, query, apiKey string) (*SearchResult, error) {
 func (sr *SearchResult) Format() string {
 	var b strings.Builder
 
+	if sr.Provider != "" {
+		fmt.Fprintf(&b, "Provider: %s", sr.Provider)
+		if len(sr.Attempted) > 0 {
+			fmt.Fprintf(&b, " (fell back from %s)", strings.Join(sr.Attempted, "; "))
+		}
+		b.WriteString("\n")
+	}
 	if sr.Answer != "" {
 		b.WriteString("AI Answer: ")
 		b.WriteString(sr.Answer)
@@ -95,10 +233,17 @@ func (sr *SearchResult) Format() string {
 	b.WriteString("\n\n")
 
 	for i, r := range sr.Results {
-		fmt.Fprintf(&b, "%d. %s (score: %.2f)\n", i+1, r.Title, r.Score)
+		fmt.Fprintf(&b, "%d. %s", i+1, r.Title)
+		if r.Age != "" {
+			fmt.Fprintf(&b, " (%s)", r.Age)
+		}
+		if r.Score > 0 {
+			fmt.Fprintf(&b, " (score: %.2f)", r.Score)
+		}
+		b.WriteString("\n")
 		fmt.Fprintf(&b, "   URL: %s\n", r.URL)
 		if r.Content != "" {
-			// Keep content concise for agent context.
+			// Keep content concise for agent context; fetch reads a page in full.
 			content := strings.TrimSpace(r.Content)
 			if len(content) > 500 {
 				content = content[:500] + "…"
