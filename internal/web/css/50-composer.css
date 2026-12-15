@@ -55,6 +55,7 @@
 #composer.composer-compact .composer-row {
     flex-direction: row;
     align-items: center;
+    padding-left: 30px;
 }
 
 /* Folded, the dock is one line: the caret is centred on it rather than sitting in
@@ -123,6 +124,9 @@
     display: flex;
     align-items: stretch;
     gap: 12px;
+    /* Clearance for the pinned caret: without it the first switch slides under
+       the glyph once the row starts at the dock's own left padding. */
+    padding-left: 30px;
 }
 
 .composer-trust {
