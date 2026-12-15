@@ -49,6 +49,9 @@ function paintGroupList(groups) {
 // A member is a way into that session's conversation, so it is a button like the
 // name — the caret only lists, it never opens the inspector.
 const groupRosters = new Map(); // name -> member names, filled on first expand
+// Roster membership changes under the cache when a member is added or removed or
+// the group is deleted; the next expand reads the group again.
+function forgetGroupRoster(name) { if (name) groupRosters.delete(name); else groupRosters.clear(); }
 async function toggleGroupRoster(name, row, roster, caret) {
   const expanded = roster.hidden === false;
   if (expanded) {

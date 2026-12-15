@@ -151,6 +151,7 @@ async function addGroupMember() {
   const view = await api('group', {action:'add', name:groupName, session:member});
   groupView = view;
   paintGroup();
+  forgetGroupRoster(groupName);
   await loadGroups().catch(() => {});
 }
 
@@ -159,6 +160,7 @@ async function removeGroupMember(group, member) {
   if (!confirm('Remove "' + member + '" from group "' + group + '"? The session and its history are kept.')) return;
   const view = await api('group', {action:'remove', name:group, session:member});
   if (group === groupName) { groupView = view; paintGroup(); }
+  forgetGroupRoster(group);
   await loadGroups().catch(() => {});
 }
 
@@ -168,6 +170,7 @@ async function deleteGroup() {
   if (!confirm('Delete group "' + name + '"? Its member sessions and transcripts are kept.')) return;
   await api('group', {action:'delete', name});
   closeGroup();
+  forgetGroupRoster(name);
   await loadGroups().catch(() => {});
   toast('deleted group ' + name);
 }
