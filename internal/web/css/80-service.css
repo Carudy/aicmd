@@ -32,10 +32,35 @@
     font-weight: 650;
 }
 
-/* Only services carry a state in the list; chat rows stay name-only. The state
-   is the second line: a dot, a short word, and the next wake, so a long name can
-   use the full width instead of fighting the badge and the delete button. */
-.session-row .session-state {
+/* A resident session is named in a warmer colour than a chat session (see
+   20-sidebar). The live state still matters, so a row being busy or parked gets
+   a dot on the name line: a mark, not a word a narrow column cannot fit. The
+   state itself stays in the row's tooltip. */
+.session-row.resident .session-open::after {
+    content: '';
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-left: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.35;
+    vertical-align: middle;
+}
+
+.session-row.resident[data-state='busy'] .session-open::after,
+.session-row.resident[data-state='starting'] .session-open::after {
+    background: var(--accent);
+    opacity: 1;
+}
+
+.session-row.resident[data-state='parked'] .session-open::after {
+    background: var(--red);
+    opacity: 1;
+}
+
+/* The group view still lists a state as a line; that panel is wide enough. */
+.session-row.group-row .session-state {
     grid-column: 1 / -1;
     grid-row: 2;
     justify-self: start;
@@ -46,30 +71,6 @@
     color: var(--muted);
     font-size: 11px;
     font-style: normal;
-}
-
-.session-row .session-state::before {
-    content: '';
-    display: inline-block;
-    width: 6px;
-    height: 6px;
-    margin-right: 5px;
-    border-radius: 50%;
-    background: var(--muted);
-    vertical-align: middle;
-}
-
-.session-row .session-state[data-state='busy']::before,
-.session-row .session-state[data-state='starting']::before {
-    background: var(--accent);
-}
-
-.session-row .session-state[data-state='parked']::before {
-    background: var(--red);
-}
-
-.session-row .session-state[data-state='stopped']::before {
-    opacity: 0.5;
 }
 
 .panel-overlay {

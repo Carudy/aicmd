@@ -327,28 +327,11 @@ async function refreshSessionStates() {
   for (const row of $('sessions').children) {
     const meta = byName.get(row.dataset.name);
     if (!meta || meta.mode !== 'service') continue;
+    // The row shows the state only as colour and a tooltip, so a live change is
+    // two attributes, and the list is never rebuilt under the reader.
     const next = sessionStateLine(meta);
-    // The selected row has the full second line; an unselected one has a pill on
-    // the name line. Both carry the same word, so a live change updates whichever
-    // is showing without rebuilding the list.
-    let target = null, pill = false;
-    for (const node of row.children) {
-      if (node.className === 'session-state') { target = node; break; }
-    }
-    if (!target) {
-      for (const node of row.children) {
-        if (!node.children) continue;
-        for (const inner of node.children) {
-          if (inner.className === 'session-pill') { target = inner; pill = true; break; }
-        }
-        if (target) break;
-      }
-    }
-    if (!target) continue;
-    const want = pill ? shortSessionState(meta) : next.text;
-    if (target.textContent !== want) target.textContent = want;
-    target.title = next.title;
-    target.dataset.state = next.state;
+    row.dataset.state = next.state;
+    row.title = next.text ? meta.name + ' · ' + next.text : meta.name;
   }
 }
 async function sessions(reset = false) {
@@ -385,26 +368,16 @@ async function sessions(reset = false) {
     row.append(star);
     row.append(button);
     row.append(remove);
+    // A resident session is named in a warmer colour, and a chat session in a
+    // cooler one. The live state is still worth carrying, but not as a word a
+    // narrow column cannot fit: it goes in the tooltip, and the row keeps its
+    // state on a data attribute for the stylesheet to colour by.
+    row.dataset.mode = meta.mode === 'service' ? 'service' : 'chat';
+    row.classList.toggle('resident', meta.mode === 'service');
     if (meta.mode === 'service') {
-      // Two lines in a narrow column: name on top, then state and the next wake
-      // in one muted line. The short vocabulary matches the header. An unselected
-      // row puts only a one-word state pill beside the name; the full second line
-      // is for the selected row, which has room for it.
       const line = sessionStateLine(meta);
-      if (meta.name === selected) {
-        const state = text('span', line.text, 'session-state');
-        state.dataset.state = line.state;
-        state.title = line.title;
-        row.append(state);
-      } else {
-        const short = shortSessionState(meta);
-        if (short) {
-          const pill = text('span', short, 'session-pill');
-          pill.dataset.state = line.state;
-          pill.title = line.title;
-          button.append(pill);
-        }
-      }
+      row.dataset.state = line.state;
+      row.title = line.text ? meta.name + ' · ' + line.text : meta.name;
     }
     $('sessions').append(row);
   }

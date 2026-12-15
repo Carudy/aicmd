@@ -15,7 +15,14 @@
 .config-toggle,
 #theme-toggle {
     flex-shrink: 0;
-    padding: 2px 7px;
+    /* One square keeps the icon's ink on the same line as the session name, and
+       makes the fold buttons read as one set instead of three different widths. */
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
     font-size: 13px;
     line-height: 1.5;
     background: none;
@@ -48,6 +55,15 @@
 #session-label {
     margin-top: 0;
     flex-shrink: 0;
+}
+
+/* The glyph's ink sits below its box's centre, so it reads low next to the name.
+   Nudge the icon, not the box, so the click target stays aligned with its
+   neighbours. */
+.session-title-row .action-icon {
+    display: block;
+    line-height: 1;
+    transform: translateY(-1px);
 }
 
 /* ── Settings card ─────────────────────────────────────────── */
@@ -146,8 +162,11 @@
     margin: 0;
 }
 
+/* Every control in the card is one size, so the four rows line up: the model
+   field is a wrapper for the suggestion list, and the padding belongs on the
+   input inside it, or that one control comes out taller than its neighbours. */
 #role-form select,
-#model-form .model-field,
+#model-form input,
 #working-dir-form input,
 #reasoning-form select {
     grid-area: control;
@@ -155,6 +174,13 @@
     width: auto;
     padding: 4px 8px;
     font-size: 12px;
+    height: 26px;
+}
+
+#model-form .model-field {
+    grid-area: control;
+    min-width: 0;
+    padding: 0;
 }
 
 #role-form button,

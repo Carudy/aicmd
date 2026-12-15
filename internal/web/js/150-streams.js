@@ -186,6 +186,16 @@ function formatClock(ms) {
   const pad = n => String(n).padStart(2, '0');
   return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
 }
+// The first line of a reasoning block, cut to what fits a summary row. The text is
+// the model's scratchpad, so this is a label for the block, never a claim about it:
+// the full text is one click away and is what the reader opens for.
+const reasoningPreviewLimit = 64;
+function reasoningPreview(value) {
+  const first = String(value || '').split('\n').find(line => line.trim()) || '';
+  const clean = first.replace(/\s+/g, ' ').trim();
+  if (!clean) return '(no text)';
+  return clean.length > reasoningPreviewLimit ? clean.slice(0, reasoningPreviewLimit - 1) + '…' : clean;
+}
 function renderReasoningLog() {
   const host = $('reasoning-log');
   host.replaceChildren();
@@ -193,10 +203,14 @@ function renderReasoningLog() {
     const block = document.createElement('details');
     block.className = 'reasoning-block';
     block.title = 'Reasoning at ' + formatClock(entry.at);
-    // The widget heading already says "Reasoning"; the summary is only the clock,
-    // set to the right so a scan down the list reads the times.
+    // A collapsed block shows what it was about: the first stretch of its first
+    // line, so a reader can tell two thoughts apart without opening either. The
+    // widget heading already says "Reasoning", so the summary is that snippet and
+    // the clock, with the clock right-aligned.
     const summary = text('summary', '', 'reasoning-summary');
-    summary.append(text('span', formatClock(entry.at), 'reasoning-clock'));
+    summary.append(
+      text('span', reasoningPreview(entry.text), 'reasoning-preview-text'),
+      text('span', formatClock(entry.at), 'reasoning-clock'));
     block.append(summary, text('pre', entry.text));
     host.append(block);
   }

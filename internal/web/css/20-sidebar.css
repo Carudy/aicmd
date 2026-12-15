@@ -318,26 +318,6 @@ header p {
     line-height: 1.4;
 }
 
-.session-pill {
-    margin-left: 6px;
-    padding: 1px 6px;
-    border-radius: 999px;
-    font-size: 10px;
-    font-style: normal;
-    color: var(--muted);
-    background: var(--soft);
-    vertical-align: middle;
-}
-
-.session-pill[data-state='busy'],
-.session-pill[data-state='starting'] {
-    color: var(--accent);
-}
-
-.session-pill[data-state='parked'] {
-    color: var(--red);
-}
-
 .session-row button {
     text-align: left;
     overflow-wrap: anywhere;
@@ -363,9 +343,19 @@ header p {
 
 /* The open row is the one with weight and colour; the rest stay quiet so the eye
    finds the selection first. */
+/* Two colours, one per kind: a resident session runs on its own schedule, so it
+   reads warmer than a chat session. Neither competes with the open row's teal. */
 .session-row:not(.selected) .session-open {
     color: #55607a;
     font-weight: 400;
+}
+
+.session-row.resident:not(.selected) .session-open {
+    color: #8a6234;
+}
+
+.session-row.resident .session-star:not(.on) {
+    color: #b08a5c;
 }
 
 .session-row:not(.selected) .session-open:hover {

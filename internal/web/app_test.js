@@ -120,6 +120,14 @@ assert.equal(recovery.get('reasoning-log').children.length, 1);
 assert.equal(recovery.get('reasoning-log').children[0].tag, 'details', 'a finished block is collapsible');
 assert.match(recovery.get('reasoning-log').children[0].textContent, /first second third/, 'the block keeps the whole reasoning');
 assert.ok(descendants(recovery.get('reasoning-log')).concat(recovery.get('reasoning-log').children[0].children.flatMap(n => n.children || [])).some(n => n.className === 'reasoning-clock'), 'the finished block carries a timestamp');
+// A collapsed block is identifiable: its summary opens with the first words, so a
+// list of closed blocks is not a column of empty rows with times.
+const blockSummary = recovery.get('reasoning-log').children[0].children[0];
+const snippet = blockSummary.children.find(n => n.className === 'reasoning-preview-text');
+assert.equal(snippet.textContent, 'first second third', 'the summary shows the opening words');
+assert.equal(recovery.run("reasoningPreview('  \\n  Let me verify the parser\\nmore')"), 'Let me verify the parser', 'the snippet skips blank lines and collapses whitespace');
+assert.ok(recovery.run("reasoningPreview('x'.repeat(200))").endsWith('…'), 'a long first line is cut with an ellipsis');
+assert.equal(recovery.run("reasoningPreview('   ')"), '(no text)', 'an empty block still has a label');
 const progress = browser();
 progress.run("selected='one'; $('login').hidden=true; snapshot({state:'starting',queued:0})");
 assert.equal(progress.get('run-progress').hidden, false);
@@ -2113,48 +2121,33 @@ async function verifyMailCard() {
   assert.equal(legacy.body, 'hi');
 }
 
-// The sidebar's state line is fed by /api/sessions, whose state the host now
-// overlays from a live worker; the host log says when that may have changed, so
-// only the state lines are refreshed and the list is not rebuilt under the reader.
+// A row carries its kind, not a state word: a narrow column could not fit the
+// word, so the kind is colour and the live state is a dot plus a tooltip. The
+// host log says when the state may have changed, so only those attributes are
+// refreshed and the list is not rebuilt under the reader.
 async function verifySessionStateRefresh() {
   const p = browser();
   p.run("globalThis.sessionCalls=0");
-  p.run("api = async () => { sessionCalls++; return {total:1,sessions:[{name:'river',mode:'service',state:'suspended',next_wake:'2026-11-04T16:00:00Z'}]}; }");
-  // The selected row carries the full line (state and next wake); an unselected
-  // one carries the same word as a pill on the name line.
+  p.run("api = async () => { sessionCalls++; return {total:2,sessions:[{name:'river',mode:'service',state:'suspended',next_wake:'2026-11-04T16:00:00Z'},{name:'plain',mode:'chat'}]}; }");
   p.run("selected='river'");
   await p.run('sessions(true)');
   const row = p.get('sessions').children[0];
-  const line = row.children[3];
-  assert.match(line.textContent, /^Idle · next /, 'the persisted state paints as idle');
-  assert.equal(line.dataset.state, 'suspended');
-  p.run("selected=''; sessions(true)");
-  await p.run('sessions(true)');
-  const compact = p.get('sessions').children[0];
-  assert.equal(compact.children.length, 3, 'an unselected row is star, name and delete, one line');
-  const pill = compact.children[1].children.find(node => node.className === 'session-pill');
-  assert.equal(pill.textContent, 'Idle', 'the same word rides on the name line');
-  assert.equal(pill.dataset.state, 'suspended');
+  assert.equal(row.dataset.mode, 'service', 'a resident row is marked as one');
+  assert.ok(row.classes.has('resident'), 'and the stylesheet can colour it');
+  assert.equal(row.children.length, 3, 'a row is star, name and delete, one line');
+  assert.match(row.title, /Idle · next /, 'the state and next wake live in the tooltip');
+  assert.equal(row.dataset.state, 'suspended');
+  assert.equal(p.get('sessions').children[1].dataset.mode, 'chat', 'a chat row is marked as one');
+  assert.ok(!p.get('sessions').children[1].classes.has('resident'));
 
-  // The worker reports busy; the next refresh updates only the state, whichever
-  // form it is showing, and the list is not rebuilt.
-  p.run("selected='river'");
-  await p.run('sessions(true)');
-  const selectedRow = p.get('sessions').children[0];
-  const selectedLine = selectedRow.children[3];
+  // The worker reports busy; the refresh updates the state attribute and the
+  // tooltip, and the list is not rebuilt.
   p.run("api = async () => ({total:1,sessions:[{name:'river',mode:'service',state:'busy',next_wake:null}]})");
   await p.run('refreshSessionStates()');
-  assert.equal(selectedLine.textContent, 'Working', 'a live busy state replaces the persisted one');
-  assert.equal(selectedLine.dataset.state, 'busy');
-  assert.equal(p.get('sessions').children.length, 1, 'the list is not rebuilt');
-  assert.equal(p.run('sessionStateLine({state:"parked"}).text'), 'Parked', 'the shared label is used both ways');
-
-  // An unselected row's pill gets the same live update.
-  p.run("selected=''; sessions(true)");
-  await p.run('sessions(true)');
-  await p.run('refreshSessionStates()');
-  const livePill = p.get('sessions').children[0].children[1].children.find(node => node.className === 'session-pill');
-  assert.equal(livePill.textContent, 'Working', 'the pill follows the live state too');
+  assert.equal(row.dataset.state, 'busy', 'a live busy state replaces the persisted one');
+  assert.match(row.title, /Working/, 'and the tooltip follows it');
+  assert.equal(p.get('sessions').children[0], row, 'the same row object is updated, not rebuilt');
+  assert.equal(p.run('sessionStateLine({state:"parked"}).text'), 'Parked', 'the shared label is still available');
 }
 
 // The timeline is bounded: the view carries the newest rows, and "show more" asks

@@ -142,10 +142,27 @@
     max-height: 32vh;
 }
 
+/* The summary is one row: the marker, the opening words of the block, then the
+   clock pushed to the right edge. The snippet is what makes a collapsed block
+   recognisable instead of an empty line with a time. */
+.reasoning-preview-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted);
+    font-style: italic;
+}
+
+.reasoning-block[open] .reasoning-preview-text {
+    color: var(--ink);
+    font-style: normal;
+}
+
 #reasoning-preview .reasoning-clock,
 .reasoning-block .reasoning-clock {
-    /* The summary is one row: the disclosure marker, then the clock pushed to the
-       right edge on the same baseline. */
+    flex: 0 0 auto;
     margin-left: auto;
     font-size: 10px;
     font-variant-numeric: tabular-nums;

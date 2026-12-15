@@ -1,19 +1,27 @@
 /* 50 composer — the composer, reasoning preview, activity log, and context inspector */
 /* ── Composer ──────────────────────────────────────────────── */
 
-/* The caret that folds the composer back to one line. It sits in the row at
-   every width, so a fold always has a way back. */
+/* The caret that folds the composer back to one line. It is pinned to the panel's
+   own top-left corner rather than sitting first in the row: the fold belongs to
+   the whole dock, and in the row it read as part of the trust switches. */
+#composer {
+    position: relative;
+}
+
 .composer-options {
+    position: absolute;
+    top: 0;
+    left: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    /* Top-left of the composer, matched to the reasoning block's disclosure
-       marker so the two carets read as the same control. */
-    align-self: flex-start;
-    flex: 0 0 auto;
-    padding: 0 6px;
-    font-size: 18px;
-    line-height: 1.2;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    /* Matched to the reasoning block's disclosure marker, and larger than a text
+       glyph because it is the only control on this line. */
+    font-size: 20px;
+    line-height: 1;
     color: var(--muted);
     background: none;
     border-color: transparent;
@@ -50,7 +58,8 @@
 }
 
 #composer.composer-compact .composer-options {
-    align-self: center;
+    top: 50%;
+    transform: translateY(-50%);
 }
 
 #composer.composer-compact textarea {
@@ -112,6 +121,8 @@
     display: flex;
     align-items: stretch;
     gap: 12px;
+    /* Room for the pinned caret, so the first control never slides under it. */
+    padding-left: 24px;
 }
 
 .composer-trust {
