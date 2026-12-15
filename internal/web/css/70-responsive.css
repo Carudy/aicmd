@@ -226,3 +226,29 @@
 :root[data-theme="dark"] .primary {
     color: #0b0b0d;
 }
+
+/* The sidebar's quiet row colours are chosen for a light surface. At the dark
+   theme's #272b32 they fall near 2:1 and the list becomes unreadable. These keep
+   the same hue relationships — a cool chat name, a warm resident name, the open
+   row still the brightest — lifted to sit around 5:1 on the list surface without
+   the glare of the selection's near-white. */
+:root[data-theme="dark"] .session-row:not(.selected) .session-open {
+    color: #9aa5bd;
+}
+
+:root[data-theme="dark"] .session-row.resident:not(.selected) .session-open {
+    color: #b8966a;
+}
+
+:root[data-theme="dark"] .session-row.resident .session-star:not(.on) {
+    color: #8d7452;
+}
+
+:root[data-theme="dark"] .group-open {
+    color: #8e9ec6;
+}
+
+:root[data-theme="dark"] .group-item.selected .group-open,
+:root[data-theme="dark"] .session-row.selected .session-open {
+    color: var(--link-ink);
+}
