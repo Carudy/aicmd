@@ -352,6 +352,25 @@ header p {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    /* A list row is text, not a control: the global button rule would give every
+       name a white card and a border, which fights the tinted list surface. */
+    background: none;
+    border-color: transparent;
+    padding: 1px 2px;
+    border-radius: 6px;
+    text-align: left;
+}
+
+/* The open row is the one with weight and colour; the rest stay quiet so the eye
+   finds the selection first. */
+.session-row:not(.selected) .session-open {
+    color: #55607a;
+    font-weight: 400;
+}
+
+.session-row:not(.selected) .session-open:hover {
+    color: var(--ink);
+    background: none;
 }
 
 .session-row .session-star {
@@ -360,6 +379,17 @@ header p {
     padding: 0 2px;
     font-style: normal;
     color: var(--muted);
+    /* The star is a glyph in the row, not a button with a surface behind it. */
+    background: none;
+    border-color: transparent;
+    line-height: 1.2;
+    font-size: 13px;
+}
+
+.session-row .session-star:hover {
+    background: none;
+    border-color: transparent;
+    color: #e0a100;
 }
 
 .session-row .session-star.on {
@@ -372,6 +402,15 @@ header p {
     padding: 0 6px;
     font-style: normal;
     color: var(--muted);
+    /* Same as the star: a bare glyph, so the row reads as a list line. */
+    background: none;
+    border-color: transparent;
+}
+
+.session-row .session-delete:hover {
+    background: none;
+    border-color: transparent;
+    color: var(--red);
 }
 
 /* Reveal the delete control on hover for pointer devices; touch devices, which
