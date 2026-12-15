@@ -184,7 +184,7 @@ label {
     display: grid;
     /* The two side columns are user-resizable: the grid reads these variables
        instead of literals, so dragging a handle is one custom-property write. */
-    --sidebar-w: 260px;
+    --sidebar-w: 300px;
     --activity-w: 300px;
     grid-template-columns: var(--sidebar-w) minmax(0, 1fr) var(--activity-w);
     grid-template-rows: minmax(0, 1fr);

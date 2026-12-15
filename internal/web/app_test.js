@@ -294,6 +294,8 @@ const turns = [
 ].map(t => historyTurn(t));
 page.run('renderTurns(' + JSON.stringify(turns) + ')');
 assert.match(page.get('history').textContent, /Complete/);
+const doneHeading = descendants(page.get('history')).find(n => typeof n.className === 'string' && /\bturn-heading\b/.test(n.className));
+assert.ok(doneHeading.children.some(n => /\bbadge\b/.test(n.className) && /Complete/.test(n.textContent)), 'the Complete badge shares the heading row');
 assert.match(page.get('history').textContent, /Fix typo/);
 assert.match(page.get('history').textContent, /\+<script>alert\(1\)<\/script>/);
 function descendants(node) { return [node, ...node.children.flatMap(descendants)]; }
@@ -456,7 +458,8 @@ for (const [action, heading] of [['inform', '📢 PAI'], ['yield', '⏸️ PAI']
   const card = wiring.get('history').children[0];
   assert.ok(card.classes.has('action-' + action), action + ' has its own card class');
   const title = descendants(card).find(n => /\bturn-heading\b/.test(n.className));
-  assert.equal(title.textContent, heading, action + ' heading names the action');
+  assert.ok(title.textContent.startsWith(heading), action + ' heading names the action');
+  assert.ok(title.children.some(n => typeof n.className === 'string' && /\bbadge\b/.test(n.className)), action + ' badge shares the heading row');
 }
 // The host trims an over-run for replay, but the stored Content still carries it
 // and the projection names the first accepted action. Shown partly projected —

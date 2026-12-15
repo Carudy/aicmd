@@ -114,7 +114,11 @@ function response(node, data) {
   // A tool's status chip sits on the badge line and is filled in when the result
   // arrives: one small fact next to the name, instead of a heading inside the body.
   if (tool && !batch) badge.append(text('span', '', 'tool-status'));
-  node.append(badge);
+  // A reply's badge rides on the heading row beside the speaker mark: the card
+  // already says who spoke, and a second line for one word wasted a row.
+  const heading = !tool && node.children.find(child => typeof child.className === 'string' && child.className.split(/\s+/).includes('turn-heading'));
+  if (heading) heading.append(badge);
+  else node.append(badge);
   if (data.reason) {
     // The reason is model prose like the payload, so it gets the same sanitized
     // Markdown rendering (and the same literal fallback) rather than plain text.

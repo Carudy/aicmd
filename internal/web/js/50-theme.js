@@ -85,7 +85,7 @@ function storedChoice(key) { try { const v = localStorage.getItem(key); return v
 const SIDEBAR_W_KEY = 'pai.sidebarWidth';
 const ACTIVITY_W_KEY = 'pai.activityWidth';
 const COLUMN_LIMITS = { sidebar: [180, 520], activity: [220, 640] };
-const COLUMN_DEFAULTS = { sidebar: 260, activity: 300 };
+const COLUMN_DEFAULTS = { sidebar: 300, activity: 300 };
 function clampColumnWidth(side, value) {
   const [min, max] = COLUMN_LIMITS[side] || COLUMN_LIMITS.sidebar;
   const n = Math.round(Number(value));

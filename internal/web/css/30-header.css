@@ -81,6 +81,43 @@
     box-shadow: 0 20px 60px #0005;
 }
 
+/* The manifest editor is a wider view of the same card: its watcher cards hold two
+   fields per row, and inside the settings width they were squeezed against the
+   edges (the edit panel had no padding of its own either). */
+.settings-card.editing {
+    width: min(820px, calc(100vw - 32px));
+}
+
+/* The settings note speaks about the Apply buttons, which the editor replaces. */
+.settings-card.editing > .settings-note {
+    display: none;
+}
+
+/* The editor shares the settings body's padding instead of running into the
+   card's edges. */
+#edit-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 14px 14px;
+}
+
+#edit-panel[hidden] {
+    display: none;
+}
+
+.edit-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.edit-head h3 {
+    margin: 0;
+    font-size: 15px;
+}
+
 .settings-card::backdrop {
     background: #0004;
 }

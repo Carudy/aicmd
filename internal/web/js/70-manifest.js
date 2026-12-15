@@ -303,6 +303,7 @@ function openServiceEdit() {
 function showConfigEdit(editing) {
   $('config-body').hidden = editing;
   $('edit-panel').hidden = !editing;
+  $('config-panel').classList.toggle('editing', editing);
   if (editing && !configOpen()) applyConfigOpen(true);
 }
 function closeServiceEdit() { showConfigEdit(false); }
