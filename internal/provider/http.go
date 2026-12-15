@@ -12,6 +12,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/Carudy/pai/internal/netproxy"
 )
 
 // The OpenAI-family endpoints PAI speaks all share one request shape: a JSON
@@ -78,13 +80,10 @@ var (
 )
 
 func newHTTPClient(headerTimeout time.Duration) *http.Client {
-	base, ok := http.DefaultTransport.(*http.Transport)
-	if !ok {
-		return &http.Client{}
-	}
 	// Clone keeps proxy-from-environment, HTTP/2, keep-alives and the rest of the
-	// stdlib defaults; only the budgets change.
-	t := base.Clone()
+	// stdlib defaults, and installs the configured proxy hook (netproxy); only the
+	// budgets change.
+	t := netproxy.CloneTransport()
 	t.ResponseHeaderTimeout = headerTimeout
 	t.TLSHandshakeTimeout = tlsHandshakeTimeout
 	return &http.Client{Transport: t}

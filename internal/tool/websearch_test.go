@@ -52,16 +52,25 @@ func TestSearchProvidersOrder(t *testing.T) {
 	if err != nil || len(providers) != 1 || providers[0].Name() != "tavily" {
 		t.Fatalf("tavily only: %v %v", providers, err)
 	}
-	// A named provider without a key is an error naming the missing key.
-	if _, err := (SearchKeys{Provider: "brave"}).providers(); err == nil || !strings.Contains(err.Error(), "brave_api_key") {
+	// A single named provider without a key is an error naming the missing key.
+	if _, err := (SearchKeys{Order: []string{"brave"}}).providers(); err == nil || !strings.Contains(err.Error(), "brave_api_key") {
 		t.Fatalf("named brave without key: %v", err)
+	}
+	// A priority list with one keyless provider skips it, keeping the order.
+	providers, err = SearchKeys{Order: []string{"tavily", "brave"}, Brave: "b", Tavily: "t"}.providers()
+	if err != nil || len(providers) != 2 || providers[0].Name() != "tavily" || providers[1].Name() != "brave" {
+		t.Fatalf("priority list: %v %v", providers, err)
+	}
+	providers, err = SearchKeys{Order: []string{"tavily", "brave"}, Brave: "b"}.providers()
+	if err != nil || len(providers) != 1 || providers[0].Name() != "brave" {
+		t.Fatalf("priority list with keyless first: %v %v", providers, err)
 	}
 	// Nothing configured: the error names the keys to set.
 	if _, err := (SearchKeys{}).providers(); err == nil || !strings.Contains(err.Error(), "tavily_api_key") {
 		t.Fatalf("nothing configured: %v", err)
 	}
 	// An unknown provider is refused.
-	if _, err := (SearchKeys{Provider: "google", Brave: "b"}).providers(); err == nil {
+	if _, err := (SearchKeys{Order: []string{"google"}, Brave: "b"}).providers(); err == nil {
 		t.Fatal("unknown provider accepted")
 	}
 }

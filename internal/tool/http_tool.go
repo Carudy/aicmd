@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/Carudy/pai/internal/netproxy"
 )
 
 // The definition owns the destination, so a request cannot be redirected to a
@@ -57,11 +59,9 @@ func newHTTPToolClient() *http.Client {
 			return fmt.Errorf("redirects are refused")
 		},
 	}
-	if base, ok := http.DefaultTransport.(*http.Transport); ok {
-		transport := base.Clone()
-		transport.ResponseHeaderTimeout = httpToolHeaderTimeout
-		client.Transport = transport
-	}
+	transport := netproxy.CloneTransport()
+	transport.ResponseHeaderTimeout = httpToolHeaderTimeout
+	client.Transport = transport
 	return client
 }
 

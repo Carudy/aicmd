@@ -142,3 +142,53 @@ func TestConfigSetPresetModels(t *testing.T) {
 		t.Fatal("accepted a non provider:model entry")
 	}
 }
+
+// The search provider is an ordered priority list and the proxy is a URL; both
+// round-trip through the CLI and reject bad values before writing.
+func TestConfigSearchProviderAndProxy(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", dir)
+	if err := os.MkdirAll(filepath.Join(dir, "pai"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	log := tui.NewLogger(&out, false)
+	for key, value := range map[string]string{
+		"search_provider": "tavily,brave",
+		"net.proxy":       "http://127.0.0.1:7890",
+	} {
+		out.Reset()
+		if code := runConfig(context.Background(), []string{"set", key, value}, &out, log); code != 0 {
+			t.Fatalf("set %s: %s", key, out.String())
+		}
+		out.Reset()
+		if code := runConfig(context.Background(), []string{"get", key}, &out, log); code != 0 || strings.TrimSpace(out.String()) != value {
+			t.Fatalf("get %s: %s", key, out.String())
+		}
+	}
+	cfg, err := config.LoadUserConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(cfg.SearchOrder(), ","); got != "tavily,brave" {
+		t.Fatalf("SearchOrder = %q", got)
+	}
+	if cfg.Proxy != "http://127.0.0.1:7890" {
+		t.Fatalf("Proxy = %q", cfg.Proxy)
+	}
+	// Bad values are refused: an unknown search provider and a non-URL proxy.
+	for key, value := range map[string]string{"search_provider": "google", "net.proxy": "not a url"} {
+		out.Reset()
+		if code := runConfig(context.Background(), []string{"set", key, value}, &out, log); code == 0 {
+			t.Fatalf("%s accepted %q", key, value)
+		}
+	}
+	// "direct" clears the proxy to no explicit proxy.
+	out.Reset()
+	if code := runConfig(context.Background(), []string{"set", "net.proxy", "direct"}, &out, log); code != 0 {
+		t.Fatalf("set net.proxy direct: %s", out.String())
+	}
+	if cfg, err := config.LoadUserConfig(); err != nil || cfg.Proxy != "" {
+		t.Fatalf("direct did not clear the proxy: %v %q", err, cfg.Proxy)
+	}
+}

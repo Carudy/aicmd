@@ -14,6 +14,7 @@ import (
 	"github.com/Carudy/pai/internal/chat"
 	"github.com/Carudy/pai/internal/config"
 	"github.com/Carudy/pai/internal/core"
+	"github.com/Carudy/pai/internal/netproxy"
 	"github.com/Carudy/pai/internal/paths"
 	"github.com/Carudy/pai/internal/prompts"
 	"github.com/Carudy/pai/internal/provider"
@@ -1223,6 +1224,9 @@ func (b *serveBackend) PrepareWorkspace(name, cwd string) (*config.UserConfig, p
 	cfg, err := config.LoadUserConfig()
 	if err != nil {
 		return fail(fmt.Errorf("load config: %w", err))
+	}
+	if err := netproxy.Set(cfg.Proxy); err != nil {
+		return fail(err)
 	}
 	if exists {
 		cfg.DefaultRole = s.Meta.Role

@@ -15,6 +15,7 @@ import (
 
 	"github.com/Carudy/pai/internal/config"
 	"github.com/Carudy/pai/internal/hostinfo"
+	"github.com/Carudy/pai/internal/netproxy"
 	"github.com/Carudy/pai/internal/paths"
 	"github.com/Carudy/pai/internal/runner"
 	"github.com/Carudy/pai/internal/session"
@@ -194,6 +195,10 @@ func runServe(ctx context.Context, args []string, stdout io.Writer, log *tui.Log
 	}
 	cfg, err := config.LoadUserConfig()
 	if err != nil {
+		log.Errorf("serve: config: %v\n", err)
+		return 1
+	}
+	if err := netproxy.Set(cfg.Proxy); err != nil {
 		log.Errorf("serve: config: %v\n", err)
 		return 1
 	}

@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/Carudy/pai/internal/netproxy"
 )
 
 const (
@@ -78,7 +80,8 @@ type paperClient struct {
 
 var defaultPaperClient = paperClient{
 	httpClient: &http.Client{
-		Timeout: paperSearchTimeout,
+		Timeout:   paperSearchTimeout,
+		Transport: netproxy.CloneTransport(),
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			return fmt.Errorf("papersearch provider redirect refused")
 		},

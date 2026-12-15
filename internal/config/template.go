@@ -121,11 +121,20 @@ elide_keep_read_turns = 25
 # /compact.
 # summarize_after_tokens = 200000
 
+[net]
+# HTTP proxy for PAI's own outbound calls: model providers, web search,
+# papersearch, custom http tools, and the upgrade command. Empty keeps the usual
+# HTTPS_PROXY/HTTP_PROXY behaviour from the environment; "direct" forces no
+# proxy. localhost and loopback requests never go through it, so pai conn and
+# the local serve API stay direct. Supports http://, https:// and socks5://.
+# proxy = "http://127.0.0.1:7890"
+
 [tool]
-# Web search backend: brave or tavily. Empty tries brave first, then tavily,
-# whichever has a key. A provider that fails (bad key, quota) falls back to the
-# other and the result names which one answered.
-# search_provider = "brave"
+# Web search backend priority: brave or tavily, comma-separated. First provider
+# that has a key and answers wins; when one fails (bad key, quota) the next is
+# tried and the result names which one answered and which failed. Empty means
+# the default order: brave, then tavily.
+# search_provider = "brave,tavily"
 # Keys; an environment variable is the fallback when the key is empty.
 # brave_api_key  = "BSA-…"   (env BRAVE_SEARCH_KEY or BRAVE_API_KEY)
 # tavily_api_key = "tvly-…"  (env TAVILY_API_KEY)

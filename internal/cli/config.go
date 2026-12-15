@@ -42,7 +42,8 @@ var configKeys = map[string]configKey{
 	"session.max_turns":              {section: "session", key: "max_turns", kind: "int"},
 	"session.recap_turns":            {section: "session", key: "recap_turns", kind: "int"},
 	"session.rewind_backup":          {section: "session", key: "rewind_backup", kind: "bool"},
-	"search_provider":                {section: "tool", key: "search_provider", kind: "search_provider"},
+	"search_provider":                {section: "tool", key: "search_provider", kind: "search_providers"},
+	"net.proxy":                      {section: "net", key: "proxy", kind: "proxy"},
 	"brave_api_key":                  {section: "tool", key: "brave_api_key", kind: "string", secret: true},
 	"tavily_api_key":                 {section: "tool", key: "tavily_api_key", kind: "string", secret: true},
 	"papersearch_source":             {section: "tool", key: "papersearch_source", kind: "paper_source"},
@@ -368,10 +369,12 @@ func configValue(cfg *config.UserConfig, name string, reveal bool) string {
 	case "session.rewind_backup":
 		return strconv.FormatBool(cfg.SessionRewindBackup)
 	case "search_provider":
-		if cfg.SearchProvider == "" {
-			return "auto"
+		return strings.Join(cfg.SearchOrder(), ",")
+	case "net.proxy":
+		if cfg.Proxy == "" {
+			return ""
 		}
-		return cfg.SearchProvider
+		return cfg.Proxy
 	case "brave_api_key":
 		if reveal {
 			return cfg.BraveAPIKey
@@ -443,15 +446,41 @@ func formatConfigValue(kind, raw string) (string, error) {
 			return "", fmt.Errorf("expected arxiv or crossref, got %q", raw)
 		}
 		return strconv.Quote(raw), nil
-	case "search_provider":
-		raw = strings.ToLower(strings.TrimSpace(raw))
-		if raw == "auto" || raw == "" {
+	case "search_providers":
+		// A comma-separated priority list, e.g. "tavily,brave"; "auto" or an
+		// empty value clears it to the default (brave, then tavily).
+		if strings.TrimSpace(raw) == "" || strings.EqualFold(strings.TrimSpace(raw), "auto") {
 			return `""`, nil
 		}
-		if raw != "brave" && raw != "tavily" {
-			return "", fmt.Errorf("expected brave or tavily, got %q", raw)
+		parts := strings.Split(raw, ",")
+		out := make([]string, 0, len(parts))
+		seen := map[string]bool{}
+		for _, p := range parts {
+			p = strings.ToLower(strings.TrimSpace(p))
+			if p == "" || seen[p] {
+				continue
+			}
+			if p != "brave" && p != "tavily" {
+				return "", fmt.Errorf("expected a comma-separated list of brave and tavily, got %q", p)
+			}
+			seen[p] = true
+			out = append(out, p)
 		}
-		return strconv.Quote(raw), nil
+		if len(out) == 0 {
+			return `""`, nil
+		}
+		return strconv.Quote(strings.Join(out, ",")), nil
+	case "proxy":
+		raw = strings.TrimSpace(raw)
+		switch strings.ToLower(raw) {
+		case "", "direct", "none", "off":
+			return `""`, nil
+		}
+		u, err := url.Parse(raw)
+		if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https" && u.Scheme != "socks5" && u.Scheme != "socks5h") {
+			return "", fmt.Errorf("expected an http(s):// or socks5:// proxy URL (or direct/none to clear), got %q", raw)
+		}
+		return strconv.Quote(u.String()), nil
 	case "string":
 		return strconv.Quote(raw), nil
 	case "url":

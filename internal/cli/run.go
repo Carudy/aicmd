@@ -11,6 +11,7 @@ import (
 
 	"github.com/Carudy/pai/internal/config"
 	"github.com/Carudy/pai/internal/core"
+	"github.com/Carudy/pai/internal/netproxy"
 	"github.com/Carudy/pai/internal/provider"
 	"github.com/Carudy/pai/internal/role"
 	"github.com/Carudy/pai/internal/session"
@@ -38,6 +39,10 @@ func runChat(ctx context.Context, args []string, stdout io.Writer, log *tui.Logg
 
 	cfg, err := config.LoadUserConfig()
 	if err != nil {
+		log.Errorf("Error loading config: %v\n", err)
+		return 1
+	}
+	if err := netproxy.Set(cfg.Proxy); err != nil {
 		log.Errorf("Error loading config: %v\n", err)
 		return 1
 	}

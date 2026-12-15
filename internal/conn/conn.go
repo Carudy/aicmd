@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/Carudy/pai/internal/core"
+	"github.com/Carudy/pai/internal/netproxy"
 	"github.com/Carudy/pai/internal/runner"
 )
 
@@ -93,7 +94,7 @@ func New(baseURL, token string) *Client {
 	if baseURL == "" {
 		baseURL = DefaultURL
 	}
-	c := &Client{BaseURL: baseURL, Token: token, HTTP: &http.Client{}}
+	c := &Client{BaseURL: baseURL, Token: token, HTTP: netproxy.Client(0)}
 	if u, err := url.Parse(baseURL); err == nil && u.Scheme != "" && u.Host != "" {
 		c.Origin = u.Scheme + "://" + u.Host
 	}

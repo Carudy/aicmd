@@ -16,6 +16,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/Carudy/pai/internal/netproxy"
 )
 
 // SearchRequest is one web search call. It decodes from a bare query string or
@@ -99,17 +101,20 @@ type SearchResult struct {
 	Attempted []string `json:"attempted,omitempty"`
 }
 
-// SearchKeys says which providers are configured and which to prefer.
-// Provider is "brave", "tavily", or empty (auto: brave first, then tavily).
+// SearchKeys says which providers are configured and in what order to try them.
+// Order is a priority list; empty means the default (brave, then tavily).
+// Providers without a key in the list are skipped, except an explicitly single
+// one, which errors so a typo in the configuration is visible.
 type SearchKeys struct {
-	Provider string
-	Brave    string
-	Tavily   string
+	Order  []string
+	Brave  string
+	Tavily string
 }
 
-// Providers names the configured providers in the order they will be tried.
-// A provider with no key is not configured; a named provider with no key is an
-// error rather than a silent fallthrough.
+// providers builds the ordered searcher list. The named keyless case is an
+// error; other keyless providers in the priority list are simply skipped (so
+// "tavily, brave" falls through to brave when Tavily has no key) and the
+// answer names which provider ran.
 func (k SearchKeys) providers() ([]searcher, error) {
 	brave := k.Brave
 	if brave == "" {
@@ -119,39 +124,34 @@ func (k SearchKeys) providers() ([]searcher, error) {
 	if tavily == "" {
 		tavily = os.Getenv("TAVILY_API_KEY")
 	}
-	named := strings.ToLower(strings.TrimSpace(k.Provider))
-	build := func(name string) (searcher, error) {
+	order := k.Order
+	if len(order) == 0 {
+		order = []string{"brave", "tavily"}
+	}
+	single := len(order) == 1
+	var out []searcher
+	for _, raw := range order {
+		name := strings.ToLower(strings.TrimSpace(raw))
 		switch name {
 		case "brave":
 			if brave == "" {
-				return nil, errors.New("brave is selected but no key is set: set [tool] brave_api_key or BRAVE_SEARCH_KEY")
+				if single {
+					return nil, errors.New("brave is selected but no key is set: set [tool] brave_api_key or BRAVE_SEARCH_KEY")
+				}
+				continue
 			}
-			return &braveSearcher{key: brave}, nil
+			out = append(out, &braveSearcher{key: brave})
 		case "tavily":
 			if tavily == "" {
-				return nil, errors.New("tavily is selected but no key is set: set [tool] tavily_api_key or TAVILY_API_KEY")
+				if single {
+					return nil, errors.New("tavily is selected but no key is set: set [tool] tavily_api_key or TAVILY_API_KEY")
+				}
+				continue
 			}
-			return &tavilySearcher{key: tavily}, nil
+			out = append(out, &tavilySearcher{key: tavily})
+		default:
+			return nil, fmt.Errorf("unknown search provider %q (brave or tavily)", raw)
 		}
-		return nil, fmt.Errorf("unknown search provider %q (brave or tavily)", name)
-	}
-	if named != "" {
-		s, err := build(named)
-		if err != nil {
-			return nil, err
-		}
-		return []searcher{s}, nil
-	}
-	var out []searcher
-	for _, name := range []string{"brave", "tavily"} {
-		if name == "brave" && brave == "" {
-			continue
-		}
-		if name == "tavily" && tavily == "" {
-			continue
-		}
-		s, _ := build(name)
-		out = append(out, s)
 	}
 	if len(out) == 0 {
 		return nil, errors.New("no web search provider configured: set [tool] brave_api_key (or BRAVE_SEARCH_KEY) or [tool] tavily_api_key (or TAVILY_API_KEY)")
@@ -174,9 +174,10 @@ type searcher interface {
 	Search(ctx context.Context, req SearchRequest) (*SearchResult, error)
 }
 
-// searchHTTP is the client shared by the providers. It is a variable so tests
-// can point the endpoints at an httptest server.
-var searchHTTP = &http.Client{Timeout: 30 * time.Second}
+// searchHTTP is the client shared by the providers; it carries the configured
+// proxy (netproxy). It is a variable so tests can point the endpoints at an
+// httptest server.
+var searchHTTP = &http.Client{Timeout: 30 * time.Second, Transport: netproxy.CloneTransport()}
 
 // Search runs req against the configured providers in order and returns the
 // first answer. A provider that fails is named in Attempted; when every

@@ -240,9 +240,18 @@ type tomlConfig struct {
 		KeepTokens           int `toml:"keep_tokens"`
 		SummarizeAfterTokens int `toml:"summarize_after_tokens"`
 	} `toml:"context"`
+	Net struct {
+		// Proxy is the HTTP proxy for PAI's own outbound calls (model providers,
+		// web search, papersearch, custom http tools, upgrade). Empty leaves
+		// proxy-from-environment; "direct" forces no proxy. localhost/loopback
+		// requests never go through it.
+		Proxy string `toml:"proxy"`
+	} `toml:"net"`
 	Tool struct {
-		// SearchProvider picks a web search backend: "brave" or "tavily". Empty
-		// tries brave first, then tavily, whichever has a key.
+		// SearchProviders is the ordered list of web search backends to try; first
+		// with a key that answers wins. SearchProvider is the single-value / CLI
+		// form, and also accepts a comma-separated list.
+		SearchProviders   []string `toml:"search_providers"`
 		SearchProvider    string   `toml:"search_provider"`
 		BraveAPIKey       string   `toml:"brave_api_key"`
 		TavilyAPIKey      string   `toml:"tavily_api_key"`
@@ -317,7 +326,11 @@ type UserConfig struct {
 	// plain JSON mode. Off by default: it is only useful where the endpoint
 	// enforces it, and a provider that does not understand the field may reject
 	// the request.
-	JSONSchema        bool
+	JSONSchema bool
+	// Proxy is the HTTP proxy for outbound calls; empty means proxy-from-environment.
+	Proxy string
+	// SearchProviders is the ordered priority list of web search backends.
+	SearchProviders   []string
 	SearchProvider    string
 	BraveAPIKey       string
 	TavilyAPIKey      string
@@ -438,6 +451,39 @@ func MaskSecret(s string) string {
 	return "****"
 }
 
+// cleanSearchProviders merges the list form and the single/comma form into one
+// ordered priority list, lowercased, de-duplicated, keeping only known providers.
+func cleanSearchProviders(list []string, single string) []string {
+	var raw []string
+	raw = append(raw, list...)
+	if strings.TrimSpace(single) != "" {
+		raw = append(raw, strings.Split(single, ",")...)
+	}
+	out := make([]string, 0, len(raw))
+	seen := map[string]bool{}
+	for _, p := range raw {
+		p = strings.ToLower(strings.TrimSpace(p))
+		if p == "" || seen[p] {
+			continue
+		}
+		if p != "brave" && p != "tavily" {
+			continue
+		}
+		seen[p] = true
+		out = append(out, p)
+	}
+	return out
+}
+
+// SearchOrder is the configured search provider priority, or the default
+// (brave, then tavily) when nothing is set.
+func (cfg *UserConfig) SearchOrder() []string {
+	if len(cfg.SearchProviders) > 0 {
+		return cfg.SearchProviders
+	}
+	return []string{"brave", "tavily"}
+}
+
 // SecretHint renders a secret for a human-facing display: empty stays empty,
 // otherwise the last few characters are shown so two keys can be told apart.
 func SecretHint(s string) string {
@@ -514,7 +560,8 @@ func (cfg *UserConfig) fromTOML(raw *tomlConfig) {
 	cfg.MaxOutputTokens = max(raw.App.MaxOutputTokens, 0)
 	cfg.JSONSchema = raw.App.JSONSchema
 	cfg.Interactive = raw.App.Interactive
-	cfg.SearchProvider = strings.ToLower(strings.TrimSpace(raw.Tool.SearchProvider))
+	cfg.Proxy = strings.TrimSpace(raw.Net.Proxy)
+	cfg.SearchProviders = cleanSearchProviders(raw.Tool.SearchProviders, raw.Tool.SearchProvider)
 	cfg.BraveAPIKey = strings.TrimSpace(raw.Tool.BraveAPIKey)
 	cfg.TavilyAPIKey = strings.TrimSpace(raw.Tool.TavilyAPIKey)
 	if raw.Tool.PaperSearchSource != "" {

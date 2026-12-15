@@ -23,6 +23,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+
+	"github.com/Carudy/pai/internal/netproxy"
 	"strconv"
 	"strings"
 	"time"
@@ -207,7 +209,7 @@ func checksumFor(checksums, asset string) (string, error) {
 // NewClient is the client every command uses: bounded, and following redirects
 // because the release download and the latest-tag lookup both rely on them.
 func NewClient() *http.Client {
-	return &http.Client{Timeout: 5 * time.Minute}
+	return netproxy.Client(5 * time.Minute)
 }
 
 // VerifyRuns executes a downloaded binary with -v. It catches the failures a
