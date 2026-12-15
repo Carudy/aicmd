@@ -6,13 +6,120 @@
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
-    gap: 10px;
+    gap: 12px;
     margin: 10px 14px 0;
-    padding: 10px 14px;
+    padding: 12px 16px 16px;
     border: 1px solid var(--border);
     border-radius: 10px;
     background: var(--panel);
     overflow: auto;
+}
+
+/* The head: name and lead on the left, one row of same-sized actions on the
+   right. Every action is the same height and padding so the row reads as a set,
+   not as five buttons that happen to share a line. */
+.group-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+}
+
+.group-head .group-name {
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--ink);
+}
+
+.group-head .group-lead {
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.group-head-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+}
+
+.group-head-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--panel);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.group-head-btn:hover {
+    background: var(--soft);
+}
+
+.group-head-btn.caution {
+    color: var(--red);
+}
+
+.group-head-btn.caution:hover {
+    border-color: var(--red);
+}
+
+.group-icon-btn {
+    width: 28px;
+    padding: 0;
+    font-size: 14px;
+    font-weight: 400;
+}
+
+/* The add control and the roster size share one left-aligned bar, ahead of the
+   roster box: the two facts a reader needs first (who can join, how big is it)
+   sit together and apart from the rows. */
+.group-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+}
+
+.group-count {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    letter-spacing: 0.02em;
+}
+
+/* Each section is its own bordered box with its own padding and margin, so the
+   roster, the board, and the activity read as three parts instead of one. */
+.group-box {
+    padding: 8px 12px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--panel);
+}
+
+.group-box > summary {
+    margin: 0 0 6px;
+    padding: 2px 0;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--muted);
+    cursor: pointer;
+}
+
+.group-box > summary:hover {
+    color: var(--ink);
 }
 
 #group-panel[hidden] {
@@ -41,14 +148,28 @@
 .group-row-head,
 .group-member {
     display: grid;
-    /* Every row is its own grid, so a content-sized (auto) track would be sized
-       per row and the columns would drift apart. Fixed tracks keep State and the
-       next wake on one vertical line whatever a role name is. */
-    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 11ch 16ch auto;
+    /* Every row is its own grid, so every track must be the same size in the head
+       and in the rows, or the columns drift apart. The action column is the one
+       that used to be auto: the head had no buttons, so its first four tracks
+       got the width the rows gave to the two glyphs and nothing lined up. */
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 9ch 11ch 5ch;
     gap: 10px;
     align-items: baseline;
-    padding: 5px 0;
+    padding: 6px 0;
     border-top: 1px solid var(--border);
+    font-size: 13px;
+}
+
+.group-row-head,
+.task-head,
+.group-activity-head {
+    border-top: none;
+    padding-top: 0;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
 }
 
 .group-member > span {
@@ -118,36 +239,27 @@
 
 /* The add control is a section affordance, not a headline: it sits at the right
    end of the roster head, compact enough to ignore until it is needed. */
-.group-section-head {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    justify-content: space-between;
-    padding: 2px 0 4px;
-}
-
-.group-section-title {
-    font-size: 11px;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-}
-
 .group-add {
     display: flex;
     gap: 6px;
     align-items: center;
 }
 
+.group-add[hidden] {
+    display: none;
+}
+
 .group-add select {
     width: auto;
     max-width: 22ch;
-    padding: 3px 8px;
+    height: 28px;
+    padding: 0 8px;
     font-size: 12px;
 }
 
 .group-add button {
-    padding: 3px 10px;
+    height: 28px;
+    padding: 0 10px;
     font-size: 12px;
 }
 
@@ -170,18 +282,13 @@
     grid-template-columns: 17ch 12ch minmax(10ch, 1fr) minmax(14ch, 2fr);
     gap: 10px;
     align-items: baseline;
-    padding: 4px 0;
-    font-size: 12px;
+    padding: 5px 0;
+    font-size: 13px;
     font-variant-numeric: tabular-nums;
 }
 
 .group-activity-head {
-    padding-top: 0;
     border-bottom: 1px solid var(--border);
-    color: var(--muted);
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
 }
 
 .group-activity-row {
@@ -239,15 +346,6 @@
     background: var(--soft);
 }
 
-.group-row-head,
-.task-head {
-    border-top: none;
-    color: var(--muted);
-    font-size: 12px;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-}
-
 .group-member-name,
 .task-title {
     overflow: hidden;
@@ -258,17 +356,17 @@
 .group-member-meta,
 .task-meta {
     color: var(--muted);
-    font-size: 13px;
 }
 
 .task-head,
 .task-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 11ch 14ch 5ch;
+    grid-template-columns: minmax(0, 1fr) 10ch 12ch 5ch;
     gap: 10px;
     align-items: baseline;
-    padding: 5px 0;
+    padding: 6px 0;
     border-top: 1px solid var(--border);
+    font-size: 13px;
 }
 
 .task-status {

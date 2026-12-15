@@ -60,6 +60,8 @@
 }
 
 /* The group view still lists a state as a line; that panel is wide enough. */
+/* Retired: a group row is a name plus a caret that unfolds the roster, so the
+   roster-size text this replaced is gone (see #groups in 20-sidebar). */
 .session-row.group-row .session-state {
     grid-column: 1 / -1;
     grid-row: 2;

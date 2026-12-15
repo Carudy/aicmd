@@ -1,22 +1,22 @@
 /* 50 composer — the composer, reasoning preview, activity log, and context inspector */
 /* ── Composer ──────────────────────────────────────────────── */
 
-/* The caret that folds the composer back to one line. It is pinned to the panel's
+/* The caret that folds the composer back to one line. It is pinned to the dock's
    own top-left corner rather than sitting first in the row: the fold belongs to
-   the whole dock, and in the row it read as part of the trust switches. */
-#composer {
+   the whole panel, and inside the row it read as part of the trust switches. */
+.composer-dock {
     position: relative;
 }
 
 .composer-options {
     position: absolute;
-    top: 0;
-    left: 0;
+    top: 4px;
+    left: 4px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 24px;
-    height: 24px;
+    width: 26px;
+    height: 26px;
     padding: 0;
     /* Matched to the reasoning block's disclosure marker, and larger than a text
        glyph because it is the only control on this line. */
@@ -57,6 +57,8 @@
     align-items: center;
 }
 
+/* Folded, the dock is one line: the caret is centred on it rather than sitting in
+   the corner of a panel that no longer has a corner. */
 #composer.composer-compact .composer-options {
     top: 50%;
     transform: translateY(-50%);
@@ -121,8 +123,6 @@
     display: flex;
     align-items: stretch;
     gap: 12px;
-    /* Room for the pinned caret, so the first control never slides under it. */
-    padding-left: 24px;
 }
 
 .composer-trust {

@@ -1785,7 +1785,7 @@ async function verifyIdentity() {
   assert.equal(p.get('identity').textContent, 'dev@pai-host', 'a missing version leaves no dangling separator');
 }
 
-Promise.all([verifyWorkingDir(), verifySendFailure(), verifySendReconcile(), verifyStreamBackoff(), verifyAPITimeout(), verifyHistory(), verifyMetadata(), verifyCreate(), verifyModels(), verifyRewind(), verifyRole(), verifySessionList(), verifyDeleteOpen(), verifyModelOptions(), verifyComposer(), verifyJumpButtons(), verifyAuthGate(), verifyContext(), verifyDiagnostics(), verifySessionURL(), verifySessionLoading(), verifyTokenEstimate(), verifyCompressNow(), verifyIdentity(), verifyServiceMode(), verifyGroupPanel(), verifyGroupWrites(), verifyMailCard(), verifySessionStateRefresh(), verifyGroupActivityWindow()]).then(() => console.log('web UI tests passed')).catch(e => { console.error(e); process.exitCode = 1; });
+Promise.all([verifyWorkingDir(), verifySendFailure(), verifySendReconcile(), verifyStreamBackoff(), verifyAPITimeout(), verifyHistory(), verifyMetadata(), verifyCreate(), verifyModels(), verifyRewind(), verifyRole(), verifySessionList(), verifyDeleteOpen(), verifyModelOptions(), verifyComposer(), verifyJumpButtons(), verifyAuthGate(), verifyContext(), verifyDiagnostics(), verifySessionURL(), verifySessionLoading(), verifyTokenEstimate(), verifyCompressNow(), verifyIdentity(), verifyServiceMode(), verifyGroupPanel(), verifyGroupList(), verifyGroupWrites(), verifyMailCard(), verifySessionStateRefresh(), verifyGroupActivityWindow()]).then(() => console.log('web UI tests passed')).catch(e => { console.error(e); process.exitCode = 1; });
 
 // The sidebar has one list with a URL-backed mode filter, and a service shows the
 // durable view (state, last report, probes, manifest) above its transcript.
@@ -1957,6 +1957,48 @@ async function verifyServiceMode() {
 
 // ── Groups ──────────────────────────────────────────────────
 // The group panel is a read-only inspector: opening it covers the conversation,
+// The sidebar's Groups tab is a directory of names, not a table: a group row is
+// the name (which opens the inspector) and a caret that lists the roster on demand.
+// Picking a member is a way into that session, so it goes through select().
+async function verifyGroupList() {
+  const p = browser();
+  p.run("globalThis.listCalls=[]; globalThis.picked=''");
+  p.run("select = async (name) => { picked = name; };");
+  p.run("api = async path => { listCalls.push(path); if (path === 'group') return {groups:[{name:'hydro',goal:'keep the gates safe',members:2,max_members:8}]}; return {members:[{name:'coord',lead:true},{name:'hydro'},{name:'met'}]}; };");
+  await p.run('loadGroups()');
+  const row = p.get('groups').children[0];
+  assert.equal(row.className, 'group-item', 'a group row is not a session row');
+  assert.ok(!/2\/8/.test(row.textContent), 'no roster size on the row');
+  const open = row.children[0];
+  assert.equal(open.className, 'group-open');
+  assert.equal(open.textContent, 'hydro');
+  assert.match(open.title, /keep the gates safe/, 'the goal is the tooltip');
+  const caret = row.children[1];
+  assert.equal(caret.textContent, '▸');
+  assert.equal(caret.attributes['aria-expanded'], 'false');
+  const roster = row.children[2];
+  assert.equal(roster.hidden, true, 'the roster starts folded');
+  assert.equal(p.run('listCalls.length'), 1, 'the listing is one request; members are not fetched yet');
+
+  await caret.onclick();
+  assert.equal(caret.textContent, '▾');
+  assert.equal(roster.hidden, false);
+  assert.equal(caret.attributes['aria-expanded'], 'true');
+  assert.equal(roster.hidden, false);
+  assert.equal(p.run('listCalls[1]'), 'group?name=hydro', 'expanding loads that group');
+  assert.equal(roster.children.length, 3, 'one entry per member');
+  assert.equal(roster.children[0].textContent, 'coord ★', 'the lead is marked');
+  assert.equal(roster.children[1].textContent, 'hydro');
+
+  await roster.children[2].onclick({stopPropagation(){}});
+  assert.equal(p.run('picked'), 'met', 'a member opens that session');
+
+  await caret.onclick();
+  assert.equal(roster.hidden, true, 'the caret folds it again');
+  await caret.onclick();
+  assert.equal(p.run('listCalls.length'), 2, 're-expanding reuses the cached roster');
+}
+
 // closing it restores the session view, and the board renders statuses.
 async function verifyGroupPanel() {
   const p = browser();

@@ -259,10 +259,107 @@ header p {
 }
 
 #groups {
+    display: flex;
     flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
+    padding: 2px;
+}
+
+/* A group row is a name and a caret that unfolds the roster. It reads larger than
+   a session row on purpose: a group is a place you go, not one of many lines to
+   scan past. */
+.group-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px;
+    border-radius: 8px;
+    flex-shrink: 0;
+}
+
+.group-item.selected {
+    background: var(--link-bg);
+    box-shadow: inset 0 0 0 1px var(--link-border);
+}
+
+/* Only the name opens the inspector: the row is not one big button, so picking a
+   member can never open the group by accident. */
+.group-open {
+    min-width: 0;
+    padding: 5px 6px;
+    border-color: transparent;
+    background: none;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: #43547d;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.group-open:hover {
+    background: none;
+    color: var(--ink);
+}
+
+.group-item.selected .group-open {
+    color: var(--link-ink);
+}
+
+.group-roster-toggle {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border-color: transparent;
+    background: none;
+    font-size: 13px;
+    line-height: 1;
+    color: var(--muted);
+}
+
+.group-roster-toggle:hover {
+    background: none;
+    color: var(--ink);
+}
+
+.group-roster {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 1px 4px 4px 10px;
+}
+
+.group-roster[hidden] {
+    display: none;
+}
+
+.group-roster-member {
+    padding: 2px 6px;
+    border-color: transparent;
+    background: none;
+    font-size: 12.5px;
+    color: var(--muted);
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.group-roster-member:hover {
+    background: var(--soft);
+    color: var(--ink);
+}
+
+.group-roster-note {
+    margin: 2px 6px;
+    font-size: 11px;
+    color: var(--muted);
 }
 
 #groups-status {
@@ -351,7 +448,7 @@ header p {
 }
 
 .session-row.resident:not(.selected) .session-open {
-    color: #8a6234;
+    color: #6d4b26;
 }
 
 .session-row.resident .session-star:not(.on) {

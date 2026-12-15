@@ -20,20 +20,70 @@ function paintGroupList(groups) {
   const nav = $('groups');
   nav.replaceChildren();
   for (const g of groups) {
-    const row = text('div', '', 'session-row group-row');
+    // The row is a name and a caret. No roster size: a count in a narrow column
+    // says nothing a reader can act on, and the members are one click away.
+    const row = text('div', '', 'group-item');
     row.dataset.name = g.name;
     row.classList.toggle('selected', g.name === groupName);
-    row.title = g.goal || g.name;
-    const button = text('button', g.name, 'session-open');
-    button.type = 'button';
-    button.title = g.goal || g.name;
-    button.onclick = () => { openGroup(g.name).catch(error); };
-    row.append(button);
-    row.append(text('span', (g.members || 0) + '/' + (g.max_members || 0), 'session-state'));
+    const open = text('button', g.name, 'group-open');
+    open.type = 'button';
+    open.title = g.goal ? g.name + ' — ' + g.goal : g.name + ' (open the group)';
+    open.onclick = () => { openGroup(g.name).catch(error); };
+    const caret = text('button', '▸', 'group-roster-toggle');
+    caret.type = 'button';
+    caret.setAttribute('aria-expanded', 'false');
+    caret.setAttribute('aria-label', 'List the members of ' + g.name);
+    caret.title = 'List the members of ' + g.name;
+    const roster = text('div', '', 'group-roster');
+    roster.hidden = true;
+    caret.onclick = () => toggleGroupRoster(g.name, row, roster, caret).catch(error);
+    row.append(open, caret, roster);
     nav.append(row);
   }
   $('groups-status').textContent = groups.length ? '' : 'No groups yet. Use ＋ above to make one from your resident services.';
   $('groups-status').hidden = groups.length > 0;
+}
+
+// The roster is loaded on demand: the list stays one request however many groups
+// there are, and expanding is the reader saying which members they want to see.
+// A member is a way into that session's conversation, so it is a button like the
+// name — the caret only lists, it never opens the inspector.
+const groupRosters = new Map(); // name -> member names, filled on first expand
+async function toggleGroupRoster(name, row, roster, caret) {
+  const expanded = roster.hidden === false;
+  if (expanded) {
+    caret.setAttribute('aria-expanded', 'false');
+    caret.textContent = '▸';
+    roster.hidden = true;
+    return;
+  }
+  caret.setAttribute('aria-expanded', 'true');
+  caret.textContent = '▾';
+  roster.hidden = false;
+  let members = groupRosters.get(name);
+  if (!members) {
+    roster.replaceChildren(text('p', 'Loading members…', 'group-roster-note'));
+    let view;
+    try { view = await api('group?name=' + encodeURIComponent(name)); }
+    catch (e) {
+      roster.replaceChildren(text('p', e.message || 'Could not load members', 'group-roster-note'));
+      return;
+    }
+    members = (view.members || []).map(m => ({name: m.name, lead: !!m.lead}));
+    groupRosters.set(name, members);
+  }
+  roster.replaceChildren();
+  if (!members.length) {
+    roster.append(text('p', 'No members.', 'group-roster-note'));
+    return;
+  }
+  for (const m of members) {
+    const button = text('button', m.name + (m.lead ? ' ★' : ''), 'group-roster-member');
+    button.type = 'button';
+    button.title = m.lead ? m.name + ' (lead) — open this session' : 'Open ' + m.name;
+    button.onclick = event => { event.stopPropagation(); select(m.name).catch(error); };
+    roster.append(button);
+  }
 }
 
 async function openGroup(name) {

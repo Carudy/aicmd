@@ -254,23 +254,24 @@
                         <div id="context-body"></div>
                     </section>
                     <section id="group-panel" aria-label="Group" hidden>
-                        <div class="service-head">
+                        <div class="service-head group-head">
                             <span id="group-name" class="group-name"></span>
-                            <span id="group-lead" class="service-next"></span>
-                            <button id="group-start" type="button" class="group-state" title="Resume scheduling for every member">
-                                ▶ Start all
-                            </button>
-                            <button id="group-stop" type="button" class="group-state" title="Stop every member; state and history are kept">
-                                ■ Stop all
-                            </button>
-                            <button id="refresh-group" type="button" title="Reload this group">↻</button>
-                            <button id="delete-group" type="button" class="caution" title="Delete this group; its member sessions are kept">Delete</button>
-                            <button id="close-group" type="button" title="Close the group view">✕ Close</button>
+                            <span id="group-lead" class="group-lead"></span>
+                            <span class="group-head-actions">
+                                <button id="group-start" type="button" class="group-head-btn" title="Resume scheduling for every member">
+                                    ▶ Start all
+                                </button>
+                                <button id="group-stop" type="button" class="group-head-btn" title="Stop every member; state and history are kept">
+                                    ■ Stop all
+                                </button>
+                                <button id="refresh-group" type="button" class="group-head-btn group-icon-btn" aria-label="Reload this group" title="Reload this group">↻</button>
+                                <button id="delete-group" type="button" class="group-head-btn caution" title="Delete this group; its member sessions are kept">Delete</button>
+                                <button id="close-group" type="button" class="group-head-btn" title="Close the group view">✕ Close</button>
+                            </span>
                         </div>
                         <p id="group-error" class="service-error" hidden></p>
                         <p id="group-goal" class="group-goal"></p>
-                        <div class="group-section-head">
-                            <span id="group-members-count" class="group-section-title"></span>
+                        <div class="group-toolbar">
                             <div id="group-add" class="group-add" hidden>
                                 <select
                                     id="group-new-member"
@@ -281,13 +282,14 @@
                                     ＋ Add
                                 </button>
                             </div>
+                            <span id="group-members-count" class="group-count"></span>
                         </div>
-                        <div id="group-members" class="group-members"></div>
-                        <details id="group-board-box" open>
+                        <div id="group-members" class="group-box"></div>
+                        <details id="group-board-box" class="group-box" open>
                             <summary>Board</summary>
                             <div id="group-board" class="group-board"></div>
                         </details>
-                        <details id="group-activity-box" open>
+                        <details id="group-activity-box" class="group-box" open>
                             <summary>Activity</summary>
                             <div id="group-activity" class="group-activity"></div>
                             <button id="group-activity-more" type="button" class="group-activity-more" hidden>
