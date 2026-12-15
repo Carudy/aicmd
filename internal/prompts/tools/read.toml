@@ -30,8 +30,10 @@ Output stops at 2000 lines or the context.exec_limit byte budget, whichever come
 first; only complete numbered lines are returned, and the page ends on a line
 boundary. The header names the range (LINES: a–b) and, when there is more, the
 offset to continue from: follow the reported offset, not offset plus the originally
-requested limit. A read result is not shortened again later in the conversation, so
-it is the reliable way to quote exact text for an edit, however old the page is.
+requested limit. A page from the last few turns is never shortened again later in
+the conversation, so it is the reliable way to quote exact text for an edit; an
+older page is elided like any other observation, so quote what you need soon or
+re-read it.
 If the first selected line exceeds the budget, no partial line is returned:
 use execute for a bounded targeted extraction or increase context.exec_limit.
 The tool does not invent a total line count when it has not reached EOF.

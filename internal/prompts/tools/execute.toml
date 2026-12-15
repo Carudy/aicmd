@@ -22,5 +22,10 @@ If not necessary, don't prefix the command with `cd <dir> &&`.
 Keep command output small. Sometimes cmd's output is truncated before it reaches you,
 so a broad command can silently hide the very line you needed. Prefer line
 ranges, `-A/-B` context, `--max-count`, and `head`/`tail` over dumping.
+
+This is the tool for running things: builds, tests, git, and several `rg`/`sed`
+probes chained in one command. It is not the way to fetch text you are about to
+change in place — use `read` for that region, which numbers its lines and can be
+quoted exactly.
 '''
 schema = '"<shell command>" — or {"cmd": "<shell command>", "dir": "<directory>", "timeout_ms": 600000} to run it in a specific directory or bound it to a longer time than the configured default'

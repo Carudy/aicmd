@@ -35,11 +35,10 @@ pass should collect everything one decision needs instead of one thing per call:
   marker), or one `read` whose `path` is a list of files. Two dense rounds beat six
   narrow ones.
 - Read with the file tools when the exact bytes matter for an edit: `read` numbers
-  every line, so an `old_string` can be copied without counting by hand, it handles
-  a list of paths in one call, and its pages are never shortened later in the
-  conversation — an exec dump can lose its middle to elision once it is old, a read
-  page cannot. Use `sed -n`/`cat` for a quick look and `read` when you are about to
-  edit.
+  every line, so an `old_string` can be copied without counting by hand, and it
+  handles a list of paths in one call. Its pages from the last few turns survive
+  replay elision, while an exec dump can lose its middle once it is old. Use
+  `sed -n`/`cat` for a quick look and `read` when you are about to edit.
 - Never re-read to confirm what a tool already returned: `edit` reports the changed
   region and the new line count. Read again only to answer a question the last
   observation did not.

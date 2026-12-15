@@ -114,14 +114,18 @@ func planFileEdits(content string, edits []fileEdit) (editPlan, error) {
 			}
 		}
 		if count == 0 {
-			return editPlan{}, fmt.Errorf("edit %d old_string not found; read the file and copy the exact text", i+1)
+			// Name the way to get it right: a copied fragment that no longer matches is
+			// almost always stale whitespace or a line that moved, and the numbered read
+			// window is the tool that answers both. This is the moment the model is most
+			// likely to act on the advice.
+			return editPlan{}, fmt.Errorf("edit %d old_string not found in the file; read the region with offset/limit and copy the exact text (line numbers are not part of it)", i+1)
 		}
 		where := "lines " + strings.Join(locations, ", ")
 		if count > len(locations) {
 			where += ", …"
 		}
 		if count > 1 && !edit.ReplaceAll {
-			return editPlan{}, fmt.Errorf("edit %d old_string appears %d times (%s); include more surrounding context to make it unique, or set replace_all for non-overlapping occurrences", i+1, count, where)
+			return editPlan{}, fmt.Errorf("edit %d old_string appears %d times (%s); include more surrounding context to make it unique, or set replace_all for non-overlapping occurrences; a numbered read of one match shows which lines to include", i+1, count, where)
 		}
 		if overlaps {
 			return editPlan{}, fmt.Errorf("edit %d old_string appears %d times with overlapping occurrences (%s); include more surrounding context; replace_all requires non-overlapping matches", i+1, count, where)
