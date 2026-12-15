@@ -86,12 +86,16 @@ tail_lines   = 40
 # elide_head_lines/elide_tail_lines say how much of an elided one survives: the head
 # names the command, the tail carries the error or summary. The tail is the larger
 # of the two because a stack trace or a compiler error needs more than a few lines.
-# A read result is never elided: it is already one page with its line range in the
-# header, and an omitted middle would make that range wrong.
+# A read result is its own page with the line range in its header, so the ordinary
+# cut would make that range wrong. The newest elide_keep_read_turns turns keep their
+# pages whole for that reason; older ones are elided like everything else, because a
+# page read many turns ago is about code that has since changed. A negative value
+# keeps every page forever (the unbounded exemption); 0 derives it from keep_turns.
 keep_turns        = 4
 elide_min_bytes   = 1000
 elide_head_lines  = 12
 elide_tail_lines  = 8
+elide_keep_read_turns = 25
 
 # Elision is gated on the context size, not on the age of a turn: rewriting a
 # message invalidates the provider's cached prompt prefix from there to the end of

@@ -110,9 +110,11 @@ tool observation), so a long turn is never cut mid-task. Once the history reache
 100000 when that is unset too), older command output larger than `elide_min_bytes`
 is reduced to its first `elide_head_lines` and last `elide_tail_lines` lines with a
 visible marker, so the model knows it was omitted and can re-run the command if it
-needs the result. A `read` result is exempt: it is already one page, its header
-names the line range, and dropping its middle would make that range a lie while
-the marker's advice to re-run would ask for the repeat read the range prevents.
+needs the result. A `read` result is treated differently: dropping its middle would
+make the line range in its header a lie, so the newest `elide_keep_read_turns` turns
+keep their pages whole. Older pages are elided like any other observation — a page
+read many turns ago is about code that has since changed, and it is the most
+expensive thing to keep resending. A negative value keeps every page.
 
 The estimate is a byte heuristic, not a tokenizer, so it is calibrated from what the
 provider reports: the session stores the last request's prompt size next to the

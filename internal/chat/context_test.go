@@ -161,6 +161,31 @@ func TestCompactHistoryKeepsReadResultsWhole(t *testing.T) {
 	}
 }
 
+// The exemption is a window, not a promise about every page forever: a page read
+// many turns ago is about code the run has since changed, and it is the most
+// expensive thing to keep resending.
+func TestCompactHistoryElidesReadPagesOlderThanTheWindow(t *testing.T) {
+	c := config.ContextConfig{KeepTurns: 1, ElideAfterTokens: 1, ElideMinBytes: 10, ElideHeadLines: 2, ElideTailLines: 1, ElideKeepReadTurns: 2}
+	page := "[read result]\nFILE: /w/old.go\nLINES: 1–300\n" + strings.Repeat("   100\tcode\n", 300)
+	history := []provider.Message{
+		{Role: provider.RoleUser, Kind: core.KindInput, Content: "ancient"},
+		toolResult(page), // far older than the two-turn read window
+		{Role: provider.RoleAssistant, Kind: core.KindOutput, Content: "ok"},
+	}
+	for i := 0; i < 4; i++ {
+		history = append(history,
+			provider.Message{Role: provider.RoleUser, Kind: core.KindInput, Content: "later"},
+			provider.Message{Role: provider.RoleAssistant, Kind: core.KindOutput, Content: "ok"})
+	}
+	out := CompactHistory(history, c)
+	if out[1].Content == page {
+		t.Fatal("a read page outside the window was kept whole")
+	}
+	if !strings.Contains(out[1].Content, "lines of earlier output elided") {
+		t.Errorf("the old page was not elided like any other observation: %q", out[1].Content)
+	}
+}
+
 // An exec observation in the same position is still elided: the exemption is for
 // read, whose range header makes elision a lie, not for tool results in general.
 func TestCompactHistoryStillElidesExecOutput(t *testing.T) {

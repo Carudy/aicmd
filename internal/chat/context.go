@@ -507,6 +507,17 @@ func compact(history []provider.Message, c config.ContextConfig) ([]provider.Mes
 		return history, CompactionInfo{}
 	}
 
+	// Where the read exemption ends. It is its own window, not a subset of the
+	// verbatim one: a session keeps the pages it read in the last few turns even
+	// after those turns have left the replayed tail. A negative setting keeps every
+	// page, and a window that covers the whole history exempts all of them.
+	readKeepFrom := len(history)
+	if keep := c.ReadKeepTurns(); keep < 0 {
+		readKeepFrom = 0
+	} else {
+		readKeepFrom = elideFront(history, keep, 0)
+	}
+
 	info := CompactionInfo{KeptTurns: c.KeepTurns}
 	out := make([]provider.Message, len(history))
 	copy(out, history)
@@ -520,13 +531,17 @@ func compact(history []provider.Message, c config.ContextConfig) ([]provider.Mes
 		if m.Kind != core.KindToolResult || len(m.Content) <= c.ElideMinBytes {
 			continue
 		}
-		// A read result is already bounded when it was produced: a page of at most
+		// A read page is already bounded when it was produced: a page of at most
 		// readLimit lines, cut only at a page boundary, with a header naming the range
-		// and the offset to continue from. Eliding it here would break that promise —
-		// the header would name lines the body no longer contains, so an old_string
-		// copied from it would not match — and the marker's advice to "re-run" would
-		// ask for exactly the repeat read the range header exists to prevent.
-		if strings.HasPrefix(m.Content, "[read result]") {
+		// and the offset to continue from. Eliding it would break that promise — the
+		// header would name lines the body no longer contains, so an old_string copied
+		// from it would not match — and the marker's advice to "re-run" would ask for
+		// exactly the repeat read the range header exists to prevent.
+		//
+		// That protection is bounded to the newest elide_keep_read_turns turns: a page
+		// read long ago is about code the run has since changed, and it is the one
+		// observation most worth releasing, so it takes the ordinary cut afterwards.
+		if strings.HasPrefix(m.Content, "[read result]") && i >= readKeepFrom {
 			continue
 		}
 		elided, dropped := elideObservation(m.Content, c.ElideHeadLines, c.ElideTailLines)

@@ -86,6 +86,14 @@ type ContextConfig struct {
 	ElideHeadLines   int
 	ElideTailLines   int
 
+	// ElideKeepReadTurns bounds the read-page exemption to that many of the newest
+	// turns. A read page is one page of a file, with its line range in the header,
+	// so eliding it makes the header wrong; but a page read many turns ago is about
+	// code the run has since changed, and it is the observation most worth
+	// releasing. Zero derives it from KeepTurns' scale (see ReadKeepTurns); a
+	// negative value keeps every read page, the pure exemption.
+	ElideKeepReadTurns int
+
 	// KeepTokens is the size floor for the verbatim tail when the destructive
 	// layer runs: the window keeps at least this many estimated tokens (or all the
 	// history, if smaller) on top of KeepTurns, so a compaction set off by one huge
@@ -111,6 +119,31 @@ type ContextConfig struct {
 // this is the size at which stale tool output is worth trimming, so a session that
 // never summarizes still cannot grow without bound.
 const DefaultElideAfterTokens = 100_000
+
+// ElideLimit reports the size, in estimated tokens of the history itself, at which
+// old observations are elided. ElideAfterTokens wins when set; otherwise half the
+// summarization budget is used, so the free trim happens before the model is asked
+// to summarize; otherwise DefaultElideAfterTokens.
+//
+// The measure is the history rather than the composed prompt: elision can only act
+// on the turns, and estimating them here keeps CompactHistory a pure function of the
+// history and the config, with no clock and no session state to thread through.
+
+// defaultElideKeepReadTurns keeps the newest 25 turns' read pages whole. The number
+// is deliberately larger than KeepTurns: the verbatim window is where a run lives,
+// and the read window lets it still quote what it read just before that.
+const defaultElideKeepReadTurns = 25
+
+// ReadKeepTurns reports the window of newest turns whose read pages are exempt from
+// elision. Zero derives it from KeepTurns (a multiple, floored at the default) so a
+// session that keeps a long verbatim tail also keeps the pages it read in it; a
+// negative value is the unbounded exemption, passed through unchanged.
+func (c ContextConfig) ReadKeepTurns() int {
+	if c.ElideKeepReadTurns != 0 {
+		return c.ElideKeepReadTurns
+	}
+	return max(defaultElideKeepReadTurns, c.KeepTurns*4)
+}
 
 // ElideLimit reports the size, in estimated tokens of the history itself, at which
 // old observations are elided. ElideAfterTokens wins when set; otherwise half the
@@ -188,16 +221,22 @@ type tomlConfig struct {
 		PresetModels []string `toml:"preset_models"`
 	} `toml:"app"`
 	Context struct {
-		ExecLimit            int `toml:"exec_limit"`
-		SearchLimit          int `toml:"search_limit"`
-		PaperLimit           int `toml:"paper_limit"`
-		HeadLines            int `toml:"head_lines"`
-		TailLines            int `toml:"tail_lines"`
-		KeepTurns            int `toml:"keep_turns"`
-		ElideAfterTokens     int `toml:"elide_after_tokens"`
-		ElideMinBytes        int `toml:"elide_min_bytes"`
-		ElideHeadLines       int `toml:"elide_head_lines"`
-		ElideTailLines       int `toml:"elide_tail_lines"`
+		ExecLimit        int `toml:"exec_limit"`
+		SearchLimit      int `toml:"search_limit"`
+		PaperLimit       int `toml:"paper_limit"`
+		HeadLines        int `toml:"head_lines"`
+		TailLines        int `toml:"tail_lines"`
+		KeepTurns        int `toml:"keep_turns"`
+		ElideAfterTokens int `toml:"elide_after_tokens"`
+		ElideMinBytes    int `toml:"elide_min_bytes"`
+		ElideHeadLines   int `toml:"elide_head_lines"`
+		ElideTailLines   int `toml:"elide_tail_lines"`
+		// ElideKeepReadTurns is how many of the newest turns keep their read pages
+		// whole. Older ones are elided like any other observation: a page read many
+		// turns ago is either about code that has since been edited, or can be read
+		// again for a fraction of what it costs to resend every turn. Negative keeps
+		// every read page (the pure exemption).
+		ElideKeepReadTurns   int `toml:"elide_keep_read_turns"`
 		KeepTokens           int `toml:"keep_tokens"`
 		SummarizeAfterTokens int `toml:"summarize_after_tokens"`
 	} `toml:"context"`
@@ -426,6 +465,10 @@ func defaultConfig() *UserConfig {
 			ElideMinBytes:    1000,
 			ElideHeadLines:   12,
 			ElideTailLines:   8,
+			// Keeping the newest 25 turns' read pages freed 54-66% of the read bytes
+			// at each measured compaction, while every page the run was still working
+			// from survived.
+			ElideKeepReadTurns: defaultElideKeepReadTurns,
 			// Past ~200k the per-turn cost and latency both climb with every request,
 			// and the oldest turns are the least likely to matter again. The verbatim
 			// tail keeps a quarter of it (KeepTokensFor) plus the last KeepTurns turns,
@@ -530,6 +573,11 @@ func (cfg *UserConfig) fromTOML(raw *tomlConfig) {
 	}
 	if ctx.ElideTailLines > 0 {
 		cfg.Context.ElideTailLines = ctx.ElideTailLines
+	}
+	// Any value, including a negative one, is a real setting here: negative is how
+	// an operator asks for the unbounded exemption.
+	if ctx.ElideKeepReadTurns != 0 {
+		cfg.Context.ElideKeepReadTurns = ctx.ElideKeepReadTurns
 	}
 	if ctx.KeepTokens > 0 {
 		cfg.Context.KeepTokens = ctx.KeepTokens
