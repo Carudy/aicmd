@@ -406,12 +406,12 @@ header p {
 }
 
 .session-row:not(.selected) .session-open {
-    font-size: 12.5px;
+    font-size: 13.5px;
     line-height: 1.35;
 }
 
 .session-row.selected .session-open {
-    font-size: 14px;
+    font-size: 15px;
     line-height: 1.4;
 }
 

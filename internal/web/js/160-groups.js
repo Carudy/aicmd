@@ -81,7 +81,9 @@ async function toggleGroupRoster(name, row, roster, caret) {
     return;
   }
   for (const m of members) {
-    const button = text('button', m.name + (m.lead ? ' ★' : ''), 'group-roster-member');
+    // A member is only its name here: a star beside it read as the sidebar's
+    // favorite mark, which it never was. The lead is still named in the tooltip.
+    const button = text('button', m.name, 'group-roster-member');
     button.type = 'button';
     button.title = m.lead ? m.name + ' (lead) — open this session' : 'Open ' + m.name;
     button.onclick = event => { event.stopPropagation(); select(m.name).catch(error); };

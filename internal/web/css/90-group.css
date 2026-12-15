@@ -92,34 +92,35 @@
 }
 
 .group-count {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--muted);
+    /* The roster box's title, matching the two summaries below it. */
+    font-size: 13px;
+    font-weight: 700;
     letter-spacing: 0.02em;
+    color: var(--link-ink);
 }
 
 /* Each section is its own bordered box with its own padding and margin, so the
    roster, the board, and the activity read as three parts instead of one. */
 .group-box {
-    padding: 8px 12px 10px;
+    padding: 10px 14px 12px;
     border: 1px solid var(--border);
     border-radius: 8px;
-    background: var(--panel);
+    /* A shade off the panel, so the three boxes read as parts inside it. */
+    background: var(--soft);
 }
 
 .group-box > summary {
-    margin: 0 0 6px;
+    margin: 0 0 8px;
     padding: 2px 0;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: var(--muted);
+    letter-spacing: 0.02em;
+    color: var(--link-ink);
     cursor: pointer;
 }
 
 .group-box > summary:hover {
-    color: var(--ink);
+    color: var(--accent);
 }
 
 #group-panel[hidden] {

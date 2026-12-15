@@ -1987,7 +1987,10 @@ async function verifyGroupList() {
   assert.equal(roster.hidden, false);
   assert.equal(p.run('listCalls[1]'), 'group?name=hydro', 'expanding loads that group');
   assert.equal(roster.children.length, 3, 'one entry per member');
-  assert.equal(roster.children[0].textContent, 'coord ★', 'the lead is marked');
+  // No star beside a member: beside a name it reads as the sidebar's favorite
+  // mark, which it never was. The lead is named in the tooltip instead.
+  assert.equal(roster.children[0].textContent, 'coord', 'a member is only its name');
+  assert.match(roster.children[0].title, /\(lead\)/, 'the lead is still named');
   assert.equal(roster.children[1].textContent, 'hydro');
 
   await roster.children[2].onclick({stopPropagation(){}});
