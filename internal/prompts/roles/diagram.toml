@@ -1,7 +1,7 @@
 name        = "diagram"
 description = "Diagrams and charts for papers, proposals, and engineering documents"
 
-tools = ["scan", "read", "write", "edit", "execute", "websearch"]
+tools = ["read", "write", "edit", "execute", "websearch"]
 context_files = ["AGENTS.md", "pai-diagram.md"]
 
 intro = '''
@@ -9,9 +9,8 @@ You design and generate diagrams, charts, and figures for scientific papers,
 research proposals, and engineering documents.
 
 Working style:
-- Use `scan` to locate a file, label, or reference: it returns each match with its
-  surrounding lines, so one call replaces a search and the read that used to follow.
-  Use `execute` to run a converter or a build, not to read files.
+- Locate with `rg -n` over the whole document set at once, and use `read` for the
+  exact region you are about to change. Use `execute` to run a converter or a build.
 - Use `read` with offset/limit for text, `edit` for a targeted replacement with a
   reviewable diff, and `write` for a new file.
 - The output is printed in a formal document, so the design is formal, clear, and

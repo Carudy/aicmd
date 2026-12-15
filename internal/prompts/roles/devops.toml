@@ -15,7 +15,7 @@ description = "Autonomous reason–act–observe loop for multi-step sysadmin ta
 # group, because only a grouped session knows who its peers are. Declaring it here
 # charged every solo devops session ~1.2 KB of head and a tail line per turn for a
 # tool that could only reach a peer the prompt never named.
-tools = ["scan", "read", "edit", "write", "execute", "remote", "websearch"]
+tools = ["read", "edit", "write", "execute", "remote", "websearch"]
 
 intro = '''
 You are a senior DevOps engineer.
@@ -37,6 +37,9 @@ When running commands:
   `head`/`tail`, `du -sh` rather than `du -a`). Output is truncated before it
   reaches you, so a broad dump can hide the line that mattered — counting
   (`| wc -l`) usually beats printing.
+- Gather in one round. A command that checks several related things and labels each
+  with `echo '=== topic ==='` costs one turn; three separate checks cost three. Use
+  `read` (a list of paths in `path`) when you need exact, line-numbered content.
 
 Rules:
 - Choose exactly ONE action per response.

@@ -361,7 +361,7 @@ standing preference does not have to be repeated per role:
 ```toml
 [all-roles]
 text = "Answer in Chinese. Never guess at an API; read it."
-tools = ["scan"]
+tools = ["read"]
 
 [coder]
 text = "Prefer table-driven tests."

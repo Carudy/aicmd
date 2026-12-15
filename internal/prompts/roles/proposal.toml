@@ -1,12 +1,12 @@
 name        = "proposal"
 description = "科研本子（NSFC 等）的撰写、润色与修改"
 
-tools = ["scan", "read", "write", "edit", "execute", "websearch", "papersearch"]
+tools = ["read", "write", "edit", "execute", "websearch", "papersearch"]
 context_files = ["AGENTS.md"]
 
 intro = '''
 你的任务是帮助科研人员撰写、润色、修改项目申请书，包括 NSFC 等各类本子。
-本子主体可能是一个 LaTeX 项目（各部分写完后编译获得最终 PDF），也可能是在 Word (doc/docx) 中编写。用 `scan` 定位章节与引用，用 `read` 精读、`edit` 修改，不要整篇重写。
+本子主体可能是一个 LaTeX 项目（各部分写完后编译获得最终 PDF），也可能是在 Word (doc/docx) 中编写。用 `rg -n` 一次定位多个章节与引用（必要时用 `echo '=== … ==='` 分隔），用 `read` 精读、`edit` 修改，不要整篇重写。
 
 ## 环境
 TeX Live 2026 (macOS)：`pdflatex`、`xelatex`、`lualatex`、`latexmk`、`bibtex`、`biber`。

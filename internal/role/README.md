@@ -178,7 +178,7 @@ it out of the roles directory or rename it without the `.toml` extension.
 ### `diagram` — Diagrams and charts
 
 Produces figures for papers, proposals, and engineering documents. Tools:
-**scan**, **read**, **write**, **edit**, **execute**, **websearch**.
+**read**, **write**, **edit**, **execute**, **websearch**.
 
 It probes the toolchain before committing to one (`d2`, `mmdc`, Graphviz, SVG,
 HTML, TikZ) and prefers whatever the project already uses. It delivers the source
@@ -192,7 +192,7 @@ pai -r diagram "draw the data flow of this pipeline as TikZ for the paper"
 
 ### `doc` — Word, PDF, and office documents
 
-Edits `.doc`/`.docx`/`.pdf` and converts between them. Tools: **scan**, **read**,
+Edits `.doc`/`.docx`/`.pdf` and converts between them. Tools: **read**,
 **write**, **edit**, **execute**, **websearch**.
 
 It runs Python through `uv` — never a bare `python`/`pip` — and the intro records
@@ -209,7 +209,7 @@ pai -r doc "add page numbers to this PDF without moving the text"
 
 ### `proposal` — 科研本子
 
-Writes and polishes grant proposals (NSFC and similar). Tools: **scan**, **read**,
+Writes and polishes grant proposals (NSFC and similar). Tools: **read**,
 **write**, **edit**, **execute**, **websearch**, **papersearch**.
 
 The intro is the domain knowledge, not tool mechanics: what a title must do, the six

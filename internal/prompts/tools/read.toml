@@ -19,8 +19,8 @@ six-character line number and following tab when copying; keep the file's actual
 indentation. CRLF is displayed as LF; an initial UTF-8 BOM is not displayed.
 
 Read only the region you need. In a large file, locate the area first with
-`scan`, then read it with offset/limit instead of dumping the whole file — a full
-read buries the lines you want and burns context.
+`rg -n` (an `execute` call), then read it with offset/limit instead of dumping the
+whole file — a full read buries the lines you want and burns context.
 
 `path` takes one file or a list of them. A list is one call but several
 observations, each with its own approval where one is required, so reading three

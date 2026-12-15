@@ -54,8 +54,8 @@ CGO_ENABLED=0 go build -ldflags='-s -w' -o "$bin" ./cmd/pai || { echo FAILED; ex
 echo ok
 
 step probe
-# One instruction that must use scan, and whose answer is a fact the code holds, so
-# a plausible answer is also a correct one.
+# One instruction that must search and read, and whose answer is a fact the code
+# holds, so a plausible answer is also a correct one.
 #
 # A named session, not --no-session: the terminal shows the tool's NAME, but the
 # observation header is written straight into history and only appears in the stored
@@ -64,7 +64,7 @@ step probe
 model="${PAI_SMOKE_MODEL:-}"
 set -- -s smoke -r coder
 [ -n "$model" ] && set -- "$@" -m "$model"
-if ! out=$(HOME="$home" "$bin" "$@" 'Use the scan tool to find where repoConvention is defined, then state the file and the exact sentence it contains. One call.' 2>&1); then
+if ! out=$(HOME="$home" "$bin" "$@" 'Use rg to find where repoConvention is defined, then read that file and state the file and the exact sentence it contains.' 2>&1); then
     echo FAILED
     printf '%s\n' "$out" | tail -20
     exit 1
@@ -104,8 +104,8 @@ check_absent 'the old tool name' '\[TOOL grep\]|\[grep (result|payload)'
 check_absent 'a Go struct in a status line' '\{\[|\{[A-Z][a-zA-Z]* \['
 # A rejected payload must say what to send, not only what was wrong.
 check_absent 'a bare "no output" error' 'exited [0-9]+: no output'
-# The probe asks for scan, so the run should show it doing real work.
-check_present 'a scan call' '\[TOOL scan\]|scan result'
+# The probe asks for a search and a read, so the run should show a read.
+check_present 'a read call' '\[TOOL read\]|\[read result\]'
 # And it must reach an answer rather than a crash or an empty reply.
 check_present 'a completed answer' 'Complete|\[PAI ✅\]'
 if [ "$fail" -ne 0 ]; then

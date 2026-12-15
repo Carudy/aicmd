@@ -171,7 +171,6 @@ var toolHandlers = map[string]toolHandler{
 	"task_claim":  runTaskClaim,
 	"task_update": runTaskUpdate,
 	"task_list":   runTaskList,
-	"scan":        runScan,
 	"read":        runRead,
 	"edit":        runEdit,
 	"write":       runWrite,
