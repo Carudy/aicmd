@@ -658,8 +658,12 @@ func historyTurns(turns []core.Turn) []runner.HistoryTurn {
 		out[i].Reason = resp.Reason
 		out[i].Payload = resp.Payload
 		if len(resp.Calls) > 0 {
+			// ToolCalls() fills a per-call reason from the reply's reason when the
+			// call has none of its own. Reading resp.Calls directly left that
+			// inherited reason off the wire, so the browser rendered a batch call
+			// with a blank reason line even though the model did explain the batch.
 			calls := make([]runner.HistoryCall, len(resp.Calls))
-			for j, c := range resp.Calls {
+			for j, c := range resp.ToolCalls() {
 				calls[j] = runner.HistoryCall{ToolName: c.ToolName, Payload: c.Payload, Reason: c.Reason}
 			}
 			out[i].Calls = calls

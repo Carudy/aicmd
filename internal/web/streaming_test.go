@@ -58,7 +58,7 @@ func (p *delayedProvider) CompletionStream(ctx context.Context, params provider.
 				}
 			case <-p.finish:
 				select {
-				case chunks <- provider.ChatCompletionChunk{Choices: []provider.ChunkChoice{{Delta: provider.ChunkDelta{Content: `{"action":"done","payload":"ok"}`}}}}:
+				case chunks <- provider.ChatCompletionChunk{Choices: []provider.ChunkChoice{{Delta: provider.ChunkDelta{Content: `{"action":"done","payload":"ok","reason":"ok"}`}}}}:
 				case <-ctx.Done():
 					errs <- ctx.Err()
 					return

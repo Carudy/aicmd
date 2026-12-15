@@ -223,6 +223,15 @@ func (r *Response) ValidateFor(actions ActionSet) error {
 		}
 	}
 
+	// Every reply must say why. The schema marks reason required, but a model
+	// behind json_object (or one ignoring the schema) drops it: 5.5% of single
+	// tool calls in one install had no reason at all and rendered as a card with
+	// no explanation. Empty is rejected so the format-retry path asks for it,
+	// rather than the reader discovering the omission later.
+	if strings.TrimSpace(r.Reason) == "" {
+		return fmt.Errorf(`"reason" must not be empty; explain why you chose this action`)
+	}
+
 	return nil
 }
 

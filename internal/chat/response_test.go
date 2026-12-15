@@ -85,6 +85,7 @@ func TestValidate(t *testing.T) {
 		"missing action":    `{"payload":"x","reason":"r"}`,
 		"empty payload":     `{"action":"done","payload":"","reason":"r"}`,
 		"tool without name": `{"action":"tool","payload":"df -h","reason":"r"}`,
+		"empty reason":      `{"action":"done","payload":"finished","reason":""}`,
 	}
 	for name, raw := range invalid {
 		resp, err := ParseResponse(raw)
@@ -279,14 +280,16 @@ func TestParseResponseRepairsModelJSONMistakes(t *testing.T) {
 			repair:  "cut prose written inside the object",
 		},
 		{
+			// The reason has to survive the salvage now that Validate requires it, so
+			// the mistake comes after it.
 			name:    "missing comma",
-			raw:     `{"action":"done","payload":"已完成" "reason":"完成"}`,
+			raw:     `{"action":"done","reason":"完成","payload":"已完成" "extra":1}`,
 			payload: "已完成",
 			repair:  "cut prose written inside the object",
 		},
 		{
 			name:    "trailing comma",
-			raw:     `{"action":"done","payload":"已完成",}`,
+			raw:     `{"action":"done","reason":"完成","payload":"已完成",}`,
 			payload: "已完成",
 			repair:  "cut prose written inside the object",
 		},
@@ -390,7 +393,7 @@ func TestToolCallShapesAreExclusive(t *testing.T) {
 // The batch ceiling is the operator's, not the model's, so it is a separate check
 // and its message names the setting.
 func TestValidateLimitForCapsTheBatch(t *testing.T) {
-	resp, err := ParseResponse(`{"action":"tool","calls":[
+	resp, err := ParseResponse(`{"action":"tool","reason":"read three files","calls":[
 		{"toolname":"read","payload":"a"},{"toolname":"read","payload":"b"},{"toolname":"read","payload":"c"}]}`)
 	if err != nil {
 		t.Fatal(err)

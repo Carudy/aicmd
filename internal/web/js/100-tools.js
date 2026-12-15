@@ -145,7 +145,12 @@ function response(node, data) {
       head.append(text('span', '', 'tool-status call-status'));
       head.append(text('span', String(i + 1) + '/' + data.calls.length, 'call-index'));
       item.append(head);
-      if (call.reason) { const why = completeProse(call.reason); why.className += ' reason-text'; item.append(why); }
+      // A call without a reason of its own inherits the reply's; the server does
+      // the same, but a live event or an older stored turn can still arrive with
+      // an empty per-call reason, so the card fills it too rather than showing a
+      // blank line under the call.
+      const why = call.reason || data.reason;
+      if (why) { const prose = completeProse(why); prose.className += ' reason-text'; item.append(prose); }
       callBody(item, call.toolname, call.payload);
       node.append(item);
     });

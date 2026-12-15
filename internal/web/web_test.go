@@ -69,7 +69,7 @@ func (backend) List() ([]runner.Meta, error) {
 	return []runner.Meta{{Name: "one", Cwd: "/fixed"}, {Name: "two", Cwd: "/fixed"}}, nil
 }
 func (backend) History(name string, offset, limit int) (runner.History, error) {
-	turns := []core.Turn{{Role: "user", Content: "hello"}, {Role: "assistant", Content: `{"action":"done","payload":"ok"}`}}
+	turns := []core.Turn{{Role: "user", Content: "hello"}, {Role: "assistant", Content: `{"action":"done","payload":"ok","reason":"ok"}`}}
 	start := min(offset, len(turns))
 	end := min(start+limit, len(turns))
 	kept := turns[start:end]
