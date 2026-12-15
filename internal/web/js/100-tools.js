@@ -116,7 +116,13 @@ function response(node, data) {
   if (tool && !batch) badge.append(text('span', '', 'tool-status'));
   // A reply's badge rides on the heading row beside the speaker mark: the card
   // already says who spoke, and a second line for one word wasted a row.
-  const heading = !tool && node.children.find(child => typeof child.className === 'string' && child.className.split(/\s+/).includes('turn-heading'));
+  let heading = null;
+  if (!tool) {
+    // node.children is an HTMLCollection, not an array: no .find().
+    for (const child of node.children) {
+      if (typeof child.className === 'string' && child.className.split(/\s+/).includes('turn-heading')) { heading = child; break; }
+    }
+  }
   if (heading) heading.append(badge);
   else node.append(badge);
   if (data.reason) {
