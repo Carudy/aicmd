@@ -84,9 +84,14 @@ go test ./internal/chat
 ## Keeping the context bounded
 
 Command output is shortened before it goes back to the model: the `[context]`
-section's `exec_limit` / `search_limit` cap the bytes, while `head_lines` /
-`tail_lines` decide how much of the head and tail survives. The tail is kept on
-purpose — errors, exit codes and summaries land at the end of command output.
+section's `exec_limit` / `search_limit` cap the bytes, and `head_lines` /
+`tail_lines` decide how much of the head and tail survives when the bytes cannot
+fit. The tail is kept on purpose — errors, exit codes and summaries land at the
+end of command output. The byte budget decides first: output that fits is passed
+through whole however many lines it has, because a cut made inside a budget that
+was never spent is content the model has already paid for and must read again.
+A `read` page is bounded at capture (a line range with the offset to continue
+from) and is therefore never touched by this cut.
 
 Every replay first runs one edit that is not about size at all: an assistant turn is
 cut back to the action it was accepted from. A model that runs on past its action
@@ -105,7 +110,9 @@ tool observation), so a long turn is never cut mid-task. Once the history reache
 100000 when that is unset too), older command output larger than `elide_min_bytes`
 is reduced to its first `elide_head_lines` and last `elide_tail_lines` lines with a
 visible marker, so the model knows it was omitted and can re-run the command if it
-needs the result.
+needs the result. A `read` result is exempt: it is already one page, its header
+names the line range, and dropping its middle would make that range a lie while
+the marker's advice to re-run would ask for the repeat read the range prevents.
 
 The estimate is a byte heuristic, not a tokenizer, so it is calibrated from what the
 provider reports: the session stores the last request's prompt size next to the

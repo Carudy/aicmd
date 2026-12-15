@@ -11,7 +11,8 @@ import (
 )
 
 // The tail is kept on purpose: errors and summaries land at the end of command
-// output, so a head-only cut would hide exactly the useful lines.
+// output, so a head-only cut would hide exactly the useful lines. Lines are the
+// fallback, for output that cannot fit the byte budget at all.
 func TestTruncateKeepsHeadAndTail(t *testing.T) {
 	lines := make([]string, 0, 100)
 	for i := 1; i <= 100; i++ {
@@ -19,7 +20,7 @@ func TestTruncateKeepsHeadAndTail(t *testing.T) {
 	}
 	s := strings.Join(lines, "\n")
 
-	got := (Truncate{MaxBytes: 1 << 20, HeadLines: 3, TailLines: 2}).Apply(s)
+	got := (Truncate{MaxBytes: 100, HeadLines: 3, TailLines: 2}).Apply(s)
 	for _, want := range []string{"line 1", "line 3", "line 99", "line 100"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q:\n%s", want, got)
@@ -37,6 +38,24 @@ func TestTruncatePassesThroughWhenItFits(t *testing.T) {
 	s := "a\nb\nc"
 	if got := (Truncate{MaxBytes: 1000, HeadLines: 80, TailLines: 40}).Apply(s); got != s {
 		t.Errorf("small output changed: %q", got)
+	}
+}
+
+// The byte budget decides first. A dump of 200 short lines is inside a 12 KB
+// budget even though it far exceeds head+tail lines, and cutting a hole in it
+// threw away observations the model had already paid for.
+func TestTruncateFittingBytesKeepsEveryLine(t *testing.T) {
+	lines := make([]string, 0, 200)
+	for i := 1; i <= 200; i++ {
+		lines = append(lines, fmt.Sprintf("line %d", i))
+	}
+	s := strings.Join(lines, "\n")
+	if len(s) > 12000 {
+		t.Fatalf("fixture is %d bytes; it must fit the budget this test is about", len(s))
+	}
+	got := (Truncate{MaxBytes: 12000, HeadLines: 80, TailLines: 40}).Apply(s)
+	if got != s {
+		t.Errorf("output inside the byte budget was cut:\n%s", got)
 	}
 }
 
@@ -120,6 +139,43 @@ func TestCompactHistoryElidesOnlyOldTurns(t *testing.T) {
 	}
 	if history[1].Content != big {
 		t.Error("CompactHistory mutated its input")
+	}
+}
+
+// A read page is already bounded at capture, and its header names a line range: an
+// elision here would make the header false and the advice to re-run would ask for
+// the very repeat read the range header exists to prevent.
+func TestCompactHistoryKeepsReadResultsWhole(t *testing.T) {
+	c := config.ContextConfig{KeepTurns: 1, ElideAfterTokens: 1, ElideMinBytes: 10, ElideHeadLines: 3, ElideTailLines: 2}
+	page := "[read result]\nFILE: /w/a.go\nLINES: 1–300\n" + strings.Repeat("   100\tcode\n", 300)
+	history := []provider.Message{
+		{Role: provider.RoleUser, Kind: core.KindInput, Content: "old"},
+		toolResult(page),
+		{Role: provider.RoleAssistant, Kind: core.KindOutput, Content: "ok"},
+		{Role: provider.RoleUser, Kind: core.KindInput, Content: "now"},
+		{Role: provider.RoleAssistant, Kind: core.KindOutput, Content: "done"},
+	}
+	out := CompactHistory(history, c)
+	if out[1].Content != page {
+		t.Errorf("a read result was elided, breaking its own line range:\n%s", out[1].Content)
+	}
+}
+
+// An exec observation in the same position is still elided: the exemption is for
+// read, whose range header makes elision a lie, not for tool results in general.
+func TestCompactHistoryStillElidesExecOutput(t *testing.T) {
+	c := config.ContextConfig{KeepTurns: 1, ElideAfterTokens: 1, ElideMinBytes: 10, ElideHeadLines: 3, ElideTailLines: 2}
+	big := "[exec result]: exit code 0\n" + strings.Repeat("row\n", 100)
+	history := []provider.Message{
+		{Role: provider.RoleUser, Kind: core.KindInput, Content: "old"},
+		toolResult(big),
+		{Role: provider.RoleAssistant, Kind: core.KindOutput, Content: "ok"},
+		{Role: provider.RoleUser, Kind: core.KindInput, Content: "now"},
+		{Role: provider.RoleAssistant, Kind: core.KindOutput, Content: "done"},
+	}
+	out := CompactHistory(history, c)
+	if !strings.Contains(out[1].Content, "lines of earlier output elided") {
+		t.Errorf("exec output was not elided: %q", out[1].Content)
 	}
 }
 

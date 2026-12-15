@@ -67,8 +67,10 @@ persist = false
 
 [context]
 # How much of a single command's output is fed back to the model (bytes), and
-# how many lines are kept from its head and tail. The tail is kept on purpose:
-# errors and summaries land at the end of command output.
+# how many lines are kept from its head and tail when the bytes cannot fit. Bytes
+# decide first: output inside the budget is passed through whole, however many
+# lines it has. The tail is kept on purpose: errors and summaries land at the end
+# of command output.
 exec_limit   = 12000
 search_limit = 8000
 # Paper metadata/abstracts use complete-record truncation (default 16384 bytes).
@@ -84,6 +86,8 @@ tail_lines   = 40
 # elide_head_lines/elide_tail_lines say how much of an elided one survives: the head
 # names the command, the tail carries the error or summary. The tail is the larger
 # of the two because a stack trace or a compiler error needs more than a few lines.
+# A read result is never elided: it is already one page with its line range in the
+# header, and an omitted middle would make that range wrong.
 keep_turns        = 4
 elide_min_bytes   = 1000
 elide_head_lines  = 12

@@ -29,8 +29,16 @@ type Truncate struct {
 
 // Apply returns s shortened to the budget, inserting a visible marker where
 // content was dropped. Output that already fits is returned untouched.
+//
+// The byte budget decides first: a dump of 200 short source lines is 4 KB, well
+// inside a 12 KB budget, and cutting a hole in its middle because it exceeds 120
+// lines threw away content the model had already paid for and had to re-read.
+// Lines are the fallback, for output that genuinely cannot fit.
 func (t Truncate) Apply(s string) string {
 	if s == "" {
+		return s
+	}
+	if t.MaxBytes > 0 && len(s) <= t.MaxBytes {
 		return s
 	}
 
@@ -510,6 +518,15 @@ func compact(history []provider.Message, c config.ContextConfig) ([]provider.Mes
 			continue
 		}
 		if m.Kind != core.KindToolResult || len(m.Content) <= c.ElideMinBytes {
+			continue
+		}
+		// A read result is already bounded when it was produced: a page of at most
+		// readLimit lines, cut only at a page boundary, with a header naming the range
+		// and the offset to continue from. Eliding it here would break that promise —
+		// the header would name lines the body no longer contains, so an old_string
+		// copied from it would not match — and the marker's advice to "re-run" would
+		// ask for exactly the repeat read the range header exists to prevent.
+		if strings.HasPrefix(m.Content, "[read result]") {
 			continue
 		}
 		elided, dropped := elideObservation(m.Content, c.ElideHeadLines, c.ElideTailLines)

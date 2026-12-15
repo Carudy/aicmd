@@ -26,9 +26,12 @@ whole file — a full read buries the lines you want and burns context.
 observations, each with its own approval where one is required, so reading three
 files costs one round instead of three. `offset` and `limit` apply to every file
 in the list.
-Output stops at 2000 lines or the context.exec_limit byte budget (default 8000),
-whichever comes first; only complete numbered lines are returned. Follow the
-reported offset to continue, not offset plus the originally requested limit.
+Output stops at 2000 lines or the context.exec_limit byte budget, whichever comes
+first; only complete numbered lines are returned, and the page ends on a line
+boundary. The header names the range (LINES: a–b) and, when there is more, the
+offset to continue from: follow the reported offset, not offset plus the originally
+requested limit. A read result is not shortened again later in the conversation, so
+it is the reliable way to quote exact text for an edit, however old the page is.
 If the first selected line exceeds the budget, no partial line is returned:
 use execute for a bounded targeted extraction or increase context.exec_limit.
 The tool does not invent a total line count when it has not reached EOF.
