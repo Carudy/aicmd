@@ -78,8 +78,8 @@ need approval):`). The prompt offers more than yes/no:
 Trust is by command **name** (the first word), so `a` on `sudo rm -rf /x` would
 trust `sudo`. To blunt that, `a` is silently downgraded to "this session" for
 interpreters and wrappers (`sudo`, `sh`, `bash`, `env`, `xargs`, …). Session
-trust is in-memory: it lasts for the run and is not persisted, so a restart
-re-confirms.
+trust is in-memory for a CLI run (a restart re-confirms); the served
+per-session trust-all switch is persisted on the session row instead.
 
 A step only has a name when running the plain command is the whole story. A loop,
 `if`/`case`, a group or subshell, a bare redirection, a file write (`>`, `>>`,

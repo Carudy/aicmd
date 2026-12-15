@@ -1,6 +1,9 @@
-# PAI (Personal Agent Inside Terminal)
+# PAI (Personal Agent Interface)
 
-An ultra-lightweight, module-decoupled, highly customizable CLI tool that leverages LLMs to assist with terminal tasks. PAI acts as your personal agent, helping you generate shell commands, answer questions, and perform multi-step DevOps workflows — all directly in the terminal.
+A lightweight, module-decoupled, customizable LLM agent for coding, DevOps and
+terminal work, driven from the CLI or the browser UI. PAI reads, edits, runs
+things and asks before it changes anything — as a one-off instruction, an
+interactive chat, or a resident service on its own schedule.
 
 ## 📦 Installation
 
@@ -93,6 +96,7 @@ Each command has a short alias, and every command has its own `--help`:
 | `pai group` | `groups` | Manage groups of service sessions |
 | `pai serve` | — | Serve the browser UI and HTTP API (see [Browser / server mode](#-browser--server-mode)) |
 | `pai conn` | — | Attach a terminal to a running `pai serve` session |
+| `pai upgrade` | — | Replace the installed binary with a newer release |
 | `pai help [cmd]` | — | Show help |
 
 Subcommands and their flags accept short forms, e.g. `pai session ls`,
@@ -160,7 +164,8 @@ starting with `//` is sent literally, with one slash removed.
 | `/exit` (`/quit`, `/q`) | End this session |
 | `/info` (`/status`) | Session, role, model, and turn count |
 | `/tools` | The active role's tools |
-| `/trusted` | Show commands and paths trusted this run or from config |
+| `/trusted` | Show commands, tools, and paths trusted this run or from config |
+| `/trust-all [on\|off]` | Skip every confirmation for this run (debugging) |
 | `/role [name]` | Show or switch the active role (saved to the session) |
 | `/new [name]` | Start a fresh conversation, optionally named |
 | `/rename <name>` | Name (and save) this conversation |
@@ -226,9 +231,11 @@ interactive   = false       # if true, auto-enables -i mode
 # preset_models = ["deepseek:deepseek-v4-flash", "openai:gpt-4o"]
 
 [context]
-# Byte budget for one observation fed back to the model, and the lines kept
-# from its head and tail (the tail holds errors and summaries).
-exec_limit   = 8000
+# Byte budget for one observation fed back to the model. Bytes decide first: a
+# command whose output fits the budget is passed through whole. head_lines /
+# tail_lines only apply once it does not fit (the tail holds errors and
+# summaries). search_limit bounds a web search's result instead.
+exec_limit   = 12000
 search_limit = 8000
 # Academic metadata/abstracts: separate complete-record budget (bytes).
 # paper_limit = 16384
@@ -237,15 +244,17 @@ tail_lines   = 40
 # Long conversations: replay the last keep_turns user turns in full, and elide
 # older command output down to its head and tail once the history reaches
 # elide_after_tokens tokens (unset = half of summarize_after_tokens, or 100000 when
-# there is no budget). One turn is a
-# user instruction plus every tool call the model makes to answer it, so a whole
-# turn is always kept. Elision is gated on size, not age: a rewrite invalidates the
-# provider's cached prompt prefix from there to the end of the request. See "What
+# there is no budget). One turn is a user instruction plus every tool call the
+# model makes to answer it, so a whole turn is always kept. Elision is gated on
+# size, not age: a rewrite invalidates the provider's cached prompt prefix from
+# there to the end of the request. Read pages are the exception for the newest
+# elide_keep_read_turns turns, so their line range stays truthful. See "What
 # gets sent to the model".
 keep_turns       = 4
 elide_min_bytes  = 1000
-elide_head_lines = 8
-elide_tail_lines = 4
+elide_head_lines = 12
+elide_tail_lines = 8
+elide_keep_read_turns = 25
 # elide_after_tokens = 0
 # Second layer: summarize the oldest turns once the prompt exceeds this many
 # tokens (0 = off). Default 200000, which is past the point where history is
@@ -298,13 +307,10 @@ persist     = false  # true = save every run to an auto-named session
 max_turns   = 0      # cap on turns replayed when resuming (0 = all)
 recap_turns = 3      # recent exchanges echoed when resuming (0 = no recap)
 # Snapshot a session into <name>.rewind-backup before a rewind truncates it
-# (web "from here"). Default true.
+# (the web card's edit-and-resend). Default true.
 # rewind_backup = true
 ```
 
-The older `[app] truncate_exec_limit` / `truncate_search_limit` keys are no
-longer read; a leftover key is ignored. Move those values to
-`[context] exec_limit` / `search_limit`.
 
 ### Environment Variables
 
@@ -626,8 +632,9 @@ pai service show river-watch
 pai serve
 ```
 
-`pai service create` needs the session store, so stop `pai serve` first; the web
-form (**Services** → **+ New session**) creates and schedules a service without a
+`pai service create` needs the session store, so stop `pai serve` first; in the
+browser, **+ New session** with the **Run on its own schedule (watchers)**
+section open and a goal written creates and schedules a service without a
 restart. The web editor offers a structured **Form** and the raw **TOML** view of
 the same manifest; switching back from TOML normalizes it first, so the two
 views cannot disagree about what will be saved.
@@ -951,13 +958,15 @@ internals, not the team's conversation.
 ## 🌐 Browser / server mode
 
 ```bash
-# Serve the current directory (localhost only by default).
+# Serve the browser UI (localhost only by default).
 pai serve --port 9384
 ```
 
-Open `http://127.0.0.1:9384`. The embedded frontend uses no CDN, JavaScript
-framework, or Node build step. See `pai serve --help` for bind address, port,
-authentication, and concurrency options.
+Open `http://127.0.0.1:9384`. New sessions default to your home directory (their
+workspace can be changed per session); existing ones keep their saved workspace.
+The embedded frontend uses no CDN, JavaScript framework, or Node build step. See
+`pai serve --help` for bind address, port, authentication, and concurrency
+options.
 
 Two limits bound what a server keeps in memory, and they are independent:
 `max_active_sessions` (default 16) counts **chat** runtimes that are running or
@@ -978,12 +987,14 @@ reached"* (HTTP 429): finish one, or raise `max_active_sessions`.
 
 ### Using the UI
 
-- The sidebar lists saved sessions; the `user@host` under the title names the
-  machine serving the page, and the **Sessions** heading collapses the list (a
-  per-browser preference, like the theme). Create a named session, select one,
-  and use **Send**, **Steer**, or **Cancel**. Send queues a follow-up, Steer delivers at
-  a safe step boundary, and Cancel interrupts current work without discarding
-  queued tasks. Cancellation cannot undo completed side effects.
+- The sidebar lists saved sessions; the `user@host · vX.Y.Z` line under the
+  title names the machine and build serving the page. Create a named session,
+  select one, and use **Send**, **Steer**, or **Cancel**. Send queues a
+  follow-up, Steer delivers at a safe step boundary, and Cancel interrupts
+  current work without discarding queued tasks. Cancellation cannot undo
+  completed side effects. Star a session (☆) to pin it to the top of the list,
+  which otherwise sorts by recent activity. Resident sessions are named in a
+  warmer colour than chat sessions and carry a state dot on the name line.
 - A model question appears as an ordinary reply — answer it with your next
   instruction. Untrusted tools get explicit approval cards, including change
   previews and the same trust choices as the terminal (**Trust session** /
@@ -993,23 +1004,24 @@ reached"* (HTTP 429): finish one, or raise `max_active_sessions`.
   and pending approvals. A dropped event stream reconnects by itself (backing off
   to 30 s) and reloads the transcript; a control whose request fails re-reads the
   server's state rather than resending, so an instruction is never duplicated.
-- The header has **Role**, **Model**, and **Working dir** controls (each with
-  **Apply**). Settings changes require an *idle* session (no running work,
-  queued instructions, or pending approvals), are saved to the session, and take
-  effect on the next send. Changing the directory preserves conversation history
-  but rebuilds tools and project instructions against the new workspace; it does
-  not move files. The directory must already exist on the server. Model suggestions
-  include the configured default,
-  `preset_models`, and models saved in sessions; you can also type
-  `provider:model` for a configured provider. Switching preserves history and
-  does not change the global default. **Rename** is also idle-only; the light/dark
-  theme switch is remembered locally and works at any time.
-- Every user instruction carries an **↩ from here** button: it rewinds the session
-  to just before that instruction, drops the turns after it, and returns the
-  instruction to the composer. The confirmation offers **Rewind + backup** (copies
-  the dropped turns into a single rolling `<name>.rewind-backup` session first, so
-  nothing is lost) or **Rewind** (truncate directly); `[session] rewind_backup`
-  only sets the default when an API client omits the choice.
+- The 🔩 button opens the **Session settings** card: **Role**, **Working dir**,
+  **Reasoning**, **Model** (each with **Apply**), plus **Add schedule** /
+  **Remove schedule** for promoting a chat session to a resident one and back.
+  Settings changes require an *idle* session (no running work, queued
+  instructions, or pending approvals), are saved to the session, and take effect
+  on the next send. Changing the directory preserves conversation history but
+  rebuilds tools and project instructions against the new workspace; it does not
+  move files. The directory must already exist on the server. Model suggestions
+  include the configured default, `preset_models`, and models saved in sessions;
+  you can also type `provider:model` for a configured provider. Switching
+  preserves history and does not change the global default. **Rename** is also
+  idle-only; the light/dark theme switch is remembered locally and works at any
+  time.
+- Every user instruction carries a **✍️** button that edits it in place: **Send**
+  rewinds the session to just before that instruction, drops the turns after it,
+  and sends the edited text; **Send + backup** first copies the dropped turns into
+  a rolling `<name>.rewind-backup` session. `[session] rewind_backup` only sets
+  the default when an API client omits the choice.
 - The **Context** panel opens an inspector showing the exact message list the
   next send would use — the system head, one card per turn with what is actually
   sent (or why it is omitted), and the tail. See
@@ -1108,21 +1120,23 @@ logs for up to 250 ms; a blocked writer may lose the remaining logs.
 
 ### Per-session settings
 
-Two settings belong to a session rather than to the installation, because they
-describe the model it runs:
+Three settings belong to a session rather than to the installation:
 
 | Setting | Where | Why per session |
 |---|---|---|
 | Reasoning effort | 🔩 settings card | Different models expose different levels |
 | Compaction threshold | Context panel (`Inspect`) | A 200k model and a 32k model need different windows |
+| Trust all | Composer switch | A debugging run, not a permanent posture |
 
-Both are in-memory: they outlive the worker recreated for each instruction, not
-the `pai serve` process, and they are lost on restart. Changing either retires the
-session's idle runtime, so it applies from the next run; a busy session answers
-`busy` until its current turn finishes.
+Reasoning effort and the compaction threshold are in memory: they outlive the
+worker recreated for each instruction, not the `pai serve` process. Trust all is
+persisted per session, so a serve restart keeps it (rename carries it along).
+Changing either of the first two retires the session's idle runtime, so it
+applies from the next run; a busy session answers `busy` until its current turn
+finishes.
 
-The compaction box has three states, and the hint under it says which one is in
-effect:
+The compaction box has three states; the greyed placeholder shows the configured
+default:
 
 - **empty** — use `context.summarize_after_tokens` from `config.toml`
 - **`0`** — this session never compacts automatically (`/compact` still works)

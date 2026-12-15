@@ -34,6 +34,12 @@ See the [module map](../organization.md) for the storage adapter boundary.
   replay reads it to skip elision and the summarizer is told to preserve that
   content, and the flag is revocable. `Get` returns it on the turn, so the
   inspector and the chat cards can show and toggle it.
+- `SetStarred` pins or unpins a session in the sidebar; it touches only
+  `starred_at` (leaving `updated_at` alone) and `List` orders favorites first,
+  most recently starred first.
+- `SetTrustAll` persists the session's auto-approval toggle across a restart;
+  like `SetStarred` it leaves `updated_at` alone because neither is conversation
+  activity.
 - `NewRecorder` implements `core.Recorder`; `controller.go` adapts session
   operations to the loop's storage port.
 

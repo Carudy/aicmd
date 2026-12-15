@@ -15,6 +15,7 @@ import (
 
 	"github.com/Carudy/pai/internal/config"
 	"github.com/Carudy/pai/internal/hostinfo"
+	"github.com/Carudy/pai/internal/paths"
 	"github.com/Carudy/pai/internal/runner"
 	"github.com/Carudy/pai/internal/session"
 	"github.com/Carudy/pai/internal/tui"
@@ -44,7 +45,7 @@ Activity logs omit reasoning and tool output; commands may contain sensitive dat
 Debug logs additionally include probe output, model token counts, and scheduler
 decisions: useful for auditing a service, but they can contain command output.
 Remote access requires TLS or a trusted TLS terminator. Clients can run tools
-with this process's permissions. Sessions use their saved workspace; new sessions default to the starting cwd.
+with this process's permissions. Sessions use their saved workspace; new sessions default to your home directory.
 
 --max-active-sessions bounds chat sessions that are running or waiting for an
 answer; an idle one is evicted to make room, so browsing does not need a bigger
@@ -197,10 +198,16 @@ func runServe(ctx context.Context, args []string, stdout io.Writer, log *tui.Log
 		return 1
 	}
 	maxActive, maxResident := serveLimits(f, cfg)
-	cwd, err := os.Getwd()
-	if err != nil {
-		log.Errorf("serve cwd: %v\n", err)
-		return 1
+	// New sessions default to the user's home directory, not the directory the
+	// server was started from. The launch directory is only the fallback when the
+	// platform cannot name a home directory.
+	cwd := paths.Home()
+	if cwd == "" {
+		cwd, err = os.Getwd()
+		if err != nil {
+			log.Errorf("serve cwd: %v\n", err)
+			return 1
+		}
 	}
 	store, err := session.Open()
 	if err != nil {
@@ -239,7 +246,7 @@ func runServe(ctx context.Context, args []string, stdout io.Writer, log *tui.Log
 		MaxHeaderBytes:    16 << 10,
 	}
 	result := make(chan error, 1)
-	fmt.Fprintf(stdout, "Serving http://%s (workspace %s)\n", listener.Addr(), cwd)
+	fmt.Fprintf(stdout, "Serving http://%s (default workspace %s)\n", listener.Addr(), cwd)
 	if f.activityLog {
 		stopLog, logErr := startServeActivityLog(manager, stdout)
 		if logErr != nil {

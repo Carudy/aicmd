@@ -1047,8 +1047,8 @@ func TestAssetsGzip(t *testing.T) {
 	}
 }
 
-// The sessions list carries the server's launch directory so the UI can prefill
-// a new session's working directory.
+// The sessions list carries the server's default workspace so the UI can prefill
+// a new session's working directory (the user's home directory from `pai serve`).
 func TestSessionsExposeDefaultCwd(t *testing.T) {
 	m := runner.New(context.Background(), backend{}, 1)
 	t.Cleanup(m.Close)

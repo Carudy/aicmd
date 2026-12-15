@@ -51,7 +51,9 @@ See the [module map](../organization.md) for dependency rules.
   to `tui.NewLineObserver` and never opens the store. Its target resolves from
   flags, then `PAI_SERVE_*`, then the `[conn]` section of `config.toml`.
 - Served sessions use their persisted workspace; new sessions default to the
-  starting cwd. Each runtime gets its own working directory, without `os.Chdir`.
+  user's home directory (the launch directory is only the fallback when the
+  platform cannot name a home). Each runtime gets its own working directory,
+  without `os.Chdir`.
 
 ## Boundaries
 

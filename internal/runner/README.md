@@ -152,7 +152,7 @@ err = m.SetRole(name, role)              // needs RoleSetter
 err = m.SetWorkingDir(name, "/project")  // needs WorkingDirSetter
 err = m.Rename(name, newName)            // needs RenameBackend
 err = m.Rewind(name, keep, backup)        // needs RewindBackend
-err = m.SetTrustAll(name, true)          // per-session auto-approval (in-memory)
+err = m.SetTrustAll(name, true)          // per-session auto-approval (persisted)
 trusted := m.TrustAll(name)
 snapshot, err := m.Snapshot(name)
 events, unsubscribe, err := m.Subscribe(name)
@@ -168,7 +168,7 @@ history, err := m.History(name, offset, limit)
 - `SetModel`, `SetRole`, `SetWorkingDir`, `Rename`, and `Rewind` change persisted session state. Each requires an idle session (a busy/starting worker, queued work, or a pending prompt returns `ErrBusy`) and retires the worker under a reservation, so the next `Send` re-prepares against the new settings and history; `Rename` also drops the old entry. A resident service counts as idle while it is `suspended` or `parked`; `SetWorkingDir` is refused for one, because the manifest owns its workspace. They are optional capabilities: each returns an error when the backend does not implement its interface.
 - `SetWorkingDir` requires a nonblank existing directory, normalized to an absolute path. It changes only the saved workspace, not files or process cwd; the next runtime rebuilds project instructions and tools against that workspace. Successful changes also clear retained failure diagnostics, so an invalid old workspace can be repaired without starting a runtime.
 - `Reply` requires the pending prompt's string ID. `choice` answers the confirmation (`once`/`deny`, plus `session`/`always` when the confirmation carries non-empty `untrusted` names); `text` is accepted but unused. Stale/duplicate replies return `ErrPrompt`. Prompt IDs are unique for the manager lifetime.
-- `SetTrustAll` turns a session's auto-approval on or off: while on, every command and file-change confirmation is granted without emitting a prompt, and enabling it also resolves one already pending. The flag is per-session and in-memory — never persisted, cleared on rename/delete — and lives on the manager so it outlives the worker rebuilt for each instruction; `TrustAll` reads it. It needs no backend interface.
+- `SetTrustAll` turns a session's auto-approval on or off: while on, every command and file-change confirmation is granted without emitting a prompt, and enabling it also resolves one already pending. The flag is per-session and persisted through the optional `TrustAllBackend`, so a serve restart keeps it; `StartServices` reloads it for every session, and a rename carries it to the new name. It lives on the manager so it outlives the worker rebuilt for each instruction; `TrustAll` reads it.
 - `Subscribe` requires an existing live worker and immediately yields a `snapshot` event. Every event includes a snapshot with `name`, `state`, `queued`, optional `pending` (`id`, `kind`, `title`, optional `tool`, optional `untrusted`, optional `trust_target`), and optional `error`. `state` is one of `starting`, `busy`, `awaiting`, `stopped`; `suspended` and `parked` are reserved for resident services (next phase). A snapshot also carries `context_tokens` (the configured compaction threshold; absent/0 when compaction is off) so a client can show context fill, and `trust_all` (the session's auto-approval toggle). Pending prompts survive disconnect/reconnect. Idle instruction requests have no pending prompt: render input based on `state == "awaiting"` and use `Send`.
 - Confirmation prompts include `pending.tool` (and `prompt` event `data.tool`) when associated with a current tool call. This is an independently copied `core.ToolCall`, including exact `Dir`, `Detail`, and `Diff` fields, so reconnecting clients can render the full approval preview without replaying earlier events. Tool fields retain their native Go/JSON names (`Name`, `Target`, `Dir`, `Detail`, `Reason`, `Trusted`, `Diff`, `CommandSegments`, `UntrustedSegments`); `CommandSegments` is the pre-split chain and `UntrustedSegments` indexes the parts needing approval. `pending.untrusted` lists what a client can trust, and `pending.trust_target` says what those names are (`command` or `path`). Questions and unrelated confirmations omit `tool`; completed or consumed tool calls are not reused.
 - Events have `type`, optional `data`, and `snapshot`. Types: `snapshot`, `queued`, `busy`, `awaiting`, `prompt`, `prompt_replied`, `prompt_cancelled`, `reason`, `done`, `terminate`, `ask`, `user`, `session`, `reasoning`, `usage`, `tool_call`, `tool_output`, `tool_result`, `notice`, `output`, `separator`, `error`, `stopped`. Observer `ask` is informational; only a confirmation creates a replyable `prompt` (the `ask` action just returns control to the caller's normal input).
@@ -181,8 +181,8 @@ history, err := m.History(name, offset, limit)
 The concurrency limit bounds live chat runtimes; idle runtimes can be evicted to
 make room. Prepared service runtimes have their own bound (`SetMaxResident`,
 0 = unbounded) and are evicted least-recently-used. Full busy chat capacity
-rejects new work rather than growing an unbounded queue. Sessions execute in their persisted working directory, defaulting to the
-server's launch directory for new sessions. Directories must already exist and
+rejects new work rather than growing an unbounded queue. Sessions execute in their persisted working directory, defaulting to the user's
+home directory for new sessions. Directories must already exist and
 are normalized to absolute paths; they are not security sandboxes, and no request
 changes the process cwd. Use separate worktrees when concurrent tasks could
 modify the same files.

@@ -34,8 +34,8 @@ func chatFlagHelp() string {
 
 func generalHelp() string {
 	var b strings.Builder
-	b.WriteString("PAI — Personal Agent Inside Terminal\n\n")
-	b.WriteString("An LLM-powered CLI assistant for terminal and DevOps tasks.\n\n")
+	b.WriteString("PAI — Personal Agent Interface\n\n")
+	b.WriteString("An LLM-powered agent for coding, DevOps and terminal tasks, driven from a CLI or the browser UI.\n\n")
 	b.WriteString("USAGE\n  pai [command] [flags] [input]\n\n")
 
 	b.WriteString("COMMANDS\n")

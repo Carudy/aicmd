@@ -41,9 +41,9 @@ type Options struct {
 	// check only: cookies are per host, so a request from another origin still
 	// has to log in there, and the Host/DNS-rebinding posture is unchanged.
 	AllowOrigins []string
-	// ServerCwd is the server's launch directory. New sessions default to it and
-	// the UI prefills its working-directory field with it. It is a convenience
-	// hint, not a sandbox.
+	// ServerCwd is the default working directory new sessions offer — the user's
+	// home directory from `pai serve` — and the UI prefills its working-directory
+	// field with it. It is a convenience hint, not a sandbox.
 	ServerCwd string
 	// Identity is the server's "user@host", shown in the sidebar so a browser tab
 	// says which machine it is driving. The composition root supplies it (hostinfo

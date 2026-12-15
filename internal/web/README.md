@@ -36,7 +36,8 @@ func New(m *runner.Manager, options Options) http.Handler
 `m` must be non-nil. New does not start a listener, change cwd, access config,
 create a manager, or close it. The composition root owns server shutdown and
 manager shutdown. Only standard library dependencies are added by this adapter.
-`ServerCwd` is the default working directory new sessions offer; `Identity` is
+`ServerCwd` is the default working directory new sessions offer (the user's home
+directory from `pai serve`); `Identity` is
 the `user@host` the sidebar displays (`GET /api/info`), supplied by the
 composition root because only `hostinfo` probes the host. Both are display
 metadata: a client must not treat them as authorization.
@@ -228,10 +229,24 @@ rejected; there is no URL authentication.
   `{ "name": "<new>" }`. Requires an idle session; a taken name is 400 and a
   missing session 404. The old runtime is retired and its entry dropped, so the
   browser re-selects the new name.
+- `POST /api/star`: `{ "name": "...", "starred": bool }`; 200 `{ "ok": true }`.
+  Pins or unpins a session: favorites sort first, most recently starred first, and
+  the rest sort by recent activity. Starring touches only the star column, so it
+  does not reorder the unpinned list and never retires the runtime. A missing
+  session is 404.
+- `GET /api/compact-after?name=...`: `{ "compact_after": N, "overridden": bool }` —
+  the session's own compaction threshold when overridden, else the configured
+  default. `POST /api/compact-after`: `{ "name": "...", "compact_after": N }`; 200
+  `{ "ok": true }`. `0` means never compact automatically, a negative value
+  clears the override back to the configured default. Requires an idle session;
+  changing it retires the runtime.
 - `POST /api/delete`: `{ "name": "..." }`; 200 `{ "ok": true }`. Requires an idle
   session (else 409); a missing session is 404. The idle runtime is retired and
   its entry dropped, and the stored history is removed. The browser confirms
   before deleting and, when the open session is deleted, clears the workspace.
+- `POST /api/service/demote`: `{ "name": "..." }`; 200 `{ "ok": true }`. Removes a
+  session's schedule, watchers and queued events, keeping the transcript; refused
+  while the session is running or leads a group.
 - `POST /api/rewind`: `{ "name": "...", "keep": N, "backup": true|false }`;
   202 `{ "ok": true }`. Requires an idle session (else 409); `keep < 0` is 400.
   Keeps the first `keep` turns and drops the rest, retiring the runtime. `backup`
@@ -243,8 +258,8 @@ rejected; there is no URL authentication.
   storage pagination. `mode` filters before pagination (omitted = both modes;
   a session stored before the mode column counts as chat); `total` is the
   filtered total, so the sidebar's one-mode list can say whether more exist.
-  `default_cwd` is the server's launch directory — the default for new sessions,
-  which the UI prefills into its working-directory field.
+  `default_cwd` is the server's default workspace for new sessions (the user's
+  home directory), which the UI prefills into its working-directory field.
 - `GET /api/group?name=...`: `runner.GroupView` — the roster with each member's
   role, persisted state, next wake, and `lead` flag, plus the group's `tasks` and
   its `activity` (the newest 10 rows: mail, broadcasts, instructions, escalations,
@@ -393,9 +408,10 @@ rejected; there is no URL authentication.
   `{ "name": "...", "trust_all": bool }`; 200 `{ "ok": true }`. Trust-all is a
   per-session auto-approval toggle that skips every command and file-change
   confirmation until turned off. It is held in the manager (surviving the worker
-  recreated for each instruction), never persisted to config, and reported as
-  `trust_all` in the snapshot. A blank/over-length name is 400 and a missing
-  session 404. Enabling it also resolves a confirmation already pending.
+  recreated for each instruction), persisted on the session row so a restart keeps
+  it (a rename carries it over), and reported as `trust_all` in the snapshot. A
+  blank/over-length name is 400 and a missing session 404. Enabling it also
+  resolves a confirmation already pending.
 - `POST /api/trust-cmd`: `{ "name": "...", "cmd": "sudo", "on": bool }`; 200
   `{ "ok": true, "trusted_cmds": [...] }`. The same session grant as a
   confirmation's `session` answer, one command name at a time, for the composer's
@@ -536,9 +552,11 @@ tool name and argument, the same way it matched a single card. A live
 step writes into the same `Output`, and once the stored result arrives the live
 copy is not drawn beside it. Turn cards show their
 `turn.At` timestamp, and token counts are compacted to `k`/`M`. The right-hand
-panel has two tabs. **Context** holds the context figure, **Compress now**, and
-the context feed — finished reasoning blocks and the model output stream, never
-tools or run progress — so the context's evolution stays legible. **Logs** is the
+panel has two tabs. **Context** holds the context figure, **Compress now**, a
+**Notes** widget (compactions and other context lifecycle output), and the
+**Reasoning** widget — finished blocks as one-row summaries showing the opening
+words, the clock and a disclosure caret — so the context's evolution stays
+legible. Neither shows tools or run progress. **Logs** is the
 host-side audit stream, rendered as one timestamped line per fact in the same
 shape as `pai serve --debug-log` (`watcher <name>: result "…", triggered, next
 …`, activation decisions, model usage); it is global with the session named on
@@ -558,19 +576,26 @@ the next request — and right after a manual compress it still counts the span 
 was just summarized. The provider's own numbers, and the last request's prompt
 size in the tooltip, are shown as spend in the header instead.
 
-The sidebar names the machine being driven (`user@host`, from `GET /api/info`)
-under the title, so two open tabs against different servers are distinguishable.
-The session list folds away behind the **Sessions** chevron, remembered in
-`localStorage` (`pai.sessions-collapsed`) like the settings grid and theme; the
-identity line is display metadata and the collapse is a per-browser preference,
-so neither becomes session state.
+The sidebar names the machine being driven and the build serving it
+(`user@host · vX.Y.Z`, from `GET /api/info`) under the title, so two open tabs
+against different servers are distinguishable. The sidebar has **Sessions** and
+**Groups** tabs; the choice and the side panels' folded state are per-browser
+preferences (`pai.sidebarTab`, `pai.sidebarHidden`, `pai.activityHidden`). The
+side panels fold at every width and their width can be dragged and is remembered
+(`pai.sidebarWidth`, `pai.activityWidth`).
 
-The list holds both kinds at once. A service row's second line is its state and
-next wake, and it is live: `/api/sessions` reports a prepared worker's state
-instead of the state the last activation ended in, and a host-log line that can
-change it (an activation starting or ending, a service starting or stopping)
-refreshes just those lines — no polling, and no rebuilding the list under a reader
-who has scrolled.
+The session list holds both kinds at once. A resident session is named in a
+warmer colour than a chat session, and its live state is a dot on the name line
+with the state and next wake in the row's tooltip: `/api/sessions` reports a
+prepared worker's state instead of the state the last activation ended in, and a
+host-log line that can change it (an activation starting or ending, a service
+starting or stopping) refreshes just those attributes — no polling, and no
+rebuilding the list under a reader who has scrolled. A star on the left of the
+row pins the session to the top of the list (most recently starred first).
+
+The **Groups** tab lists names only: a group's name opens its panel, and the
+caret beside it unfolds the roster on demand, each member a shortcut to that
+session.
 
 The session's kind, not a sidebar filter, decides what belongs to it: the service
 panel (state, watchers, queue, manifest) appears for a service however the page was
@@ -711,8 +736,7 @@ trust) and `pending.trust_target` (`command` or `path`, so the card words it
 correctly). Approval cards render only this retained tool, not a transient
 last tool event. The floating prompt card can be dragged aside by its title
 (clamped to the conversation panel; its position resets when the prompt changes), and
-the reasoning card is draggable too, remembering its position across reasoning
-sessions (it is only visible while reasoning). Repeated snapshots for the same session/pending ID preserve
+Repeated snapshots for the same session/pending ID preserve
 the existing question form, focus, and draft; a new ID or cleared prompt resets
 the card. Drafts are not persisted across page reloads or session switches. Selecting
 another session closes its subscription but never calls Cancel. New named

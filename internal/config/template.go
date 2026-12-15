@@ -61,8 +61,8 @@ api_key = ""
 # Persist every conversation, not just named/nursed ones.
 persist = false
 
-# Before a rewind ("from here") truncates a conversation, snapshot it into a
-# rolling per-session backup so the dropped turns remain attachable. Default on.
+# Before a rewind truncates a conversation, snapshot it into a rolling
+# per-session backup so the dropped turns remain attachable. Default on.
 # rewind_backup = true
 
 [context]

@@ -87,8 +87,8 @@ dir     = "."
 - Trust is by tool name (`[tool] trusted_tools`), not by the executable or
   endpoint. User tools may persist a grant; a project tool's grant is
   session-only (`Grant.Persistent` and `Grant.TrustAll` are false for
-  `LayerProject`), so it is never written to `trusted_tools` and the session
-  trust-all switch does not auto-approve it. `pai tool ls`, `pai tool show`, and
+  `LayerProject`), so it is never written to `trusted_tools` and it needs its
+  own confirmation whatever the session switch says. `pai tool ls`, `pai tool show`, and
   `pai tool check` inspect and dry run definitions without executing them.
 
 Add a tool to a built-in role in `role-extra.toml`:
