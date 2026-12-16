@@ -595,8 +595,10 @@ size in the tooltip, are shown as spend in the header instead.
 The sidebar names the machine being driven and the build serving it
 (`user@host · vX.Y.Z`, from `GET /api/info`) under the title, so two open tabs
 against different servers are distinguishable. The sidebar has **Sessions** and
-**Groups** tabs; the choice and the side panels' folded state are per-browser
-preferences (`pai.sidebarTab`, `pai.sidebarHidden`, `pai.activityHidden`). The
+**Groups** tabs; the tab choice is remembered per browser tab in `sessionStorage`
+(`pai.sidebarTab`), so a reload keeps the list you were on while a newly opened
+page starts on Sessions. The side panels' folded state is a per-browser
+preference (`pai.sidebarHidden`, `pai.activityHidden`). The
 side panels fold at every width and their width can be dragged and is remembered
 (`pai.sidebarWidth`, `pai.activityWidth`).
 

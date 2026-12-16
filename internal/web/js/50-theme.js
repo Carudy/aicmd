@@ -45,12 +45,14 @@ function applyConfigOpen(open) {
   toggle.setAttribute('aria-expanded', String(want));
 }
 // The sidebar shows one directory at a time. Two stacked lists meant a long list
-// pushed the other off the bottom, so a tab row decides which is visible; the
-// choice is remembered, like the theme and the collapsed composer.
+// pushed the other off the bottom, so a tab row decides which is visible. The
+// choice is remembered per browser tab (sessionStorage), not per browser: a
+// reload keeps the list you were on, while a newly opened page starts on
+// Sessions — the group list is somewhere you went, not a starting mode.
 const SIDEBAR_TAB_KEY = 'pai.sidebarTab';
 function sidebarTab() { return $('groups-body').hidden ? 'sessions' : 'groups'; }
 function storedSidebarTab() {
-  try { return localStorage.getItem(SIDEBAR_TAB_KEY) === 'groups' ? 'groups' : 'sessions'; } catch (_) { return 'sessions'; }
+  try { return sessionStorage.getItem(SIDEBAR_TAB_KEY) === 'groups' ? 'groups' : 'sessions'; } catch (_) { return 'sessions'; }
 }
 function applySidebarTab(tab) {
   const groups = tab === 'groups';
@@ -64,7 +66,7 @@ function applySidebarTab(tab) {
   }
   // Creating a group belongs to the group list, so the button follows the tab.
   $('open-group-create').hidden = !groups;
-  try { localStorage.setItem(SIDEBAR_TAB_KEY, groups ? 'groups' : 'sessions'); } catch (_) {}
+  try { sessionStorage.setItem(SIDEBAR_TAB_KEY, groups ? 'groups' : 'sessions'); } catch (_) {}
 }
 // A phone has too little height to spend on chrome. Two blocks fold there and only
 // there: the session settings grid and the composer's trust switches plus the two

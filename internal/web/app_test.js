@@ -78,6 +78,7 @@ function browser(options = {}) {
       close() { this.closed = true; }
     }
     const storage = new Map();
+    const tabStorage = new Map();
     // The session URL is a real path (/session/<name>), so the double records the
     // navigations and mirrors them onto location.pathname the way a browser does.
     const pushes = [], replaces = [];
@@ -92,6 +93,7 @@ function browser(options = {}) {
     const matchMedia = query => ({matches: !!options.phone && /max-width:\s*800px/.test(query), addEventListener() {}, removeEventListener() {}});
     const context = vm.createContext({URL, Date: MockDate, EventSource: MockEventSource, TextEncoder, location, history, matchMedia,
       localStorage: {getItem: key => (storage.has(key) ? storage.get(key) : null), setItem: (key, value) => storage.set(key, String(value)), removeItem: key => storage.delete(key)},
+      sessionStorage: {getItem: key => (tabStorage.has(key) ? tabStorage.get(key) : null), setItem: (key, value) => tabStorage.set(key, String(value)), removeItem: key => tabStorage.delete(key)},
       confirm: () => true,
       prompt: () => 'renamed',
       setInterval: (callback, delay) => { assert.equal(delay, 1000); intervals.set(++timerID, callback); return timerID; },
@@ -852,11 +854,18 @@ assert.equal(sidebar.get('groups-body').hidden, false, 'and shows the group list
 assert.equal(sidebar.get('tab-groups').attributes['aria-selected'], 'true');
 assert.equal(sidebar.get('tab-sessions').attributes['aria-selected'], 'false');
 assert.equal(sidebar.get('open-group-create').hidden, false, 'creating a group belongs to the group tab');
-assert.equal(sidebar.run("localStorage.getItem('pai.sidebarTab')"), 'groups', 'the choice is remembered');
+assert.equal(sidebar.run("sessionStorage.getItem('pai.sidebarTab')"), 'groups', 'the choice is remembered in this tab');
+assert.equal(sidebar.run("localStorage.getItem('pai.sidebarTab')"), null, 'and does not leak into a new tab');
 sidebar.run("applySidebarTab('sessions')");
 assert.equal(sidebar.get('open-group-create').hidden, true, 'and the create button leaves with it');
-sidebar.run("localStorage.setItem('pai.sidebarTab','groups'); applySidebarTab(storedSidebarTab())");
-assert.equal(sidebar.get('groups-body').hidden, false, 'a remembered tab is restored on boot');
+sidebar.run("sessionStorage.setItem('pai.sidebarTab','groups'); applySidebarTab(storedSidebarTab())");
+assert.equal(sidebar.get('groups-body').hidden, false, 'a remembered tab is restored on boot in the same tab');
+// A newly opened page (fresh sessionStorage) starts on Sessions even when another
+// tab is showing the group list.
+const newTab = browser();
+newTab.run("applySidebarTab(storedSidebarTab())");
+assert.equal(newTab.get('sessions-body').hidden, false, 'a new page starts on sessions');
+assert.equal(newTab.get('groups-body').hidden, true, 'not on the group list another tab was viewing');
 
 // A phone has no height to spare, so the composer's trust switches and the two
 // occasional replies start folded and the settings grid starts collapsed. A wide
