@@ -120,6 +120,7 @@ applyServiceExpanded(storedServiceExpanded());
 applyActivityPane(storedActivityPane());
 initPendingDrag();
 initReplyNavDrag();
+initReplyNavResize();
 $('toggle-reply-nav').onclick = () => setReplyNavHidden(false);
 replyNavHidden = storedChoice(REPLY_NAV_HIDDEN_KEY) === true;
 updateJumpButtons();

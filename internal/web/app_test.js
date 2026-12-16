@@ -1853,10 +1853,18 @@ async function verifyRetryAndNav() {
   assert.equal(items.length, 1, 'expanding lists the reply');
   assert.equal(nav.children[1].children.includes(items[0]), true, 'items live inside the scrolling list');
   assert.equal(nav.children[0].children.includes(items[0]), false, 'and not inside the fixed head');
+  // A corner grip offers resize; bounds clamp it to a usable range.
+  assert.equal(descendants(nav).some(n => n.className === 'reply-nav-resize'), true, 'an expanded panel carries a resize grip');
+  // Objects created inside the vm context have foreign prototypes, so compare JSON.
+  const size = code => JSON.parse(p.run('JSON.stringify(' + code + ')'));
+  assert.deepEqual(size('clampReplyNavSize(20, 10, 800, 600)'), {width: 160, height: 80}, 'a tiny drag clamps to the minimum');
+  assert.deepEqual(size('clampReplyNavSize(900, 900, 800, 600)'), {width: 480, height: 480}, 'a huge drag clamps to the maximum');
+  assert.deepEqual(size('clampReplyNavSize(260, 300, 800, 600)'), {width: 260, height: 300}, 'a size in range is kept');
   assert.equal(items[0].textContent, 'task complete', 'the item is named by the reply reason');
   // Collapsing leaves only the header again.
   p.run('replyNavCollapsed = true; paintReplyNav();');
   assert.equal(descendants(nav).filter(n => n.className === 'reply-nav-item').length, 0, 'collapsed hides the items');
+  assert.equal(descendants(nav).some(n => n.className === 'reply-nav-resize'), false, 'collapsed shows no resize grip');
   // The index keeps the newest 20 replies.
   const many = Array.from({length: 25}, (_, i) => historyTurn({Role:'assistant', Kind:'output', Content:JSON.stringify({action:'done', payload:'ok', reason:'reply ' + i})}));
   p.run('$("history").replaceChildren()');

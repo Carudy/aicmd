@@ -1042,9 +1042,9 @@ reached"* (HTTP 429): finish one, or raise `max_active_sessions`.
   the default when an API client omits the choice.
 - The **Recent activities** index (top-right of the conversation, starts collapsed)
   lists the newest 20 model replies by their reason; click one to scroll to its
-  card. It can be dragged by its heading and remembers the position. The head's
-  **–** button hides it; the **▤** button left of the settings gear restores it
-  (remembered locally).
+  card. It can be dragged by its heading and resized by its corner grip (bounded,
+  both remembered locally). The head's **–** button hides it; the **▤** button
+  left of the settings gear restores it (remembered locally).
 - The **Context** panel opens an inspector showing the exact message list the
   next send would use — the system head, one card per turn with what is actually
   sent (or why it is omitted), and the tail. See

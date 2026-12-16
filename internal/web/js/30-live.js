@@ -229,6 +229,12 @@ function paintReplyNav() {
     };
     list.append(btn);
   }
+  // A corner grip resizes the panel; bounds keep it from becoming a sliver or
+  // covering the conversation, and the size is remembered like its position.
+  const grip = text('div', '', 'reply-nav-resize');
+  grip.title = 'Drag to resize';
+  grip.setAttribute('aria-hidden', 'true');
+  nav.append(grip);
 }
 
 function logDetails(node, title, value, open = false) {

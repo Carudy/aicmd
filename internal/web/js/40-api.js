@@ -74,6 +74,59 @@ function initReplyNavDrag() {
   initDraggable($('reply-nav'), '.reply-nav-head', 'pai.reply-nav.position');
   restorePosition($('reply-nav'), 'pai.reply-nav.position');
 }
+// Size bounds for the recent-activities panel: at least 160×80 so it stays
+// usable, at most 480 wide / 80% tall so it never swallows the conversation.
+const REPLY_NAV_SIZE_KEY = 'pai.reply-nav.size';
+const replyNavMinWidth = 160, replyNavMinHeight = 80;
+function clampReplyNavSize(width, height, frameWidth, frameHeight) {
+  const maxW = Math.max(replyNavMinWidth, Math.min(480, Math.round(frameWidth * 0.6)));
+  const maxH = Math.max(replyNavMinHeight, Math.round(frameHeight * 0.8));
+  return {
+    width: Math.min(Math.max(replyNavMinWidth, Math.round(width)), maxW),
+    height: Math.min(Math.max(replyNavMinHeight, Math.round(height)), maxH),
+  };
+}
+function initReplyNavResize() {
+  const el = $('reply-nav');
+  if (!el || typeof el.addEventListener !== 'function') return;
+  try {
+    const saved = JSON.parse(localStorage.getItem(REPLY_NAV_SIZE_KEY) || 'null');
+    if (saved && saved.width > 0 && saved.height > 0) {
+      el.style.width = saved.width + 'px';
+      el.style.height = saved.height + 'px';
+      el.style.maxWidth = 'none';
+      el.style.maxHeight = 'none';
+    }
+  } catch (_) {}
+  let resize = null;
+  el.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || !event.target || typeof event.target.closest !== 'function' || !event.target.closest('.reply-nav-resize')) return;
+    const frame = el.parentElement && el.parentElement.getBoundingClientRect();
+    if (!frame) return;
+    const box = el.getBoundingClientRect();
+    resize = {id: event.pointerId, x: event.clientX, y: event.clientY,
+      width: box.width, height: box.height, frameWidth: frame.width, frameHeight: frame.height};
+    try { el.setPointerCapture(event.pointerId); } catch (_) {}
+    event.preventDefault();
+    event.stopPropagation();
+  });
+  el.addEventListener('pointermove', event => {
+    if (!resize || event.pointerId !== resize.id) return;
+    const size = clampReplyNavSize(resize.width + event.clientX - resize.x, resize.height + event.clientY - resize.y, resize.frameWidth, resize.frameHeight);
+    el.style.width = size.width + 'px';
+    el.style.height = size.height + 'px';
+    el.style.maxWidth = 'none';
+    el.style.maxHeight = 'none';
+  });
+  const end = event => {
+    if (!resize || event.pointerId !== resize.id) return;
+    resize = null;
+    try { el.releasePointerCapture(event.pointerId); } catch (_) {}
+    try { localStorage.setItem(REPLY_NAV_SIZE_KEY, JSON.stringify({width: parseFloat(el.style.width) || 0, height: parseFloat(el.style.height) || 0})); } catch (_) {}
+  };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+}
 // Reasoning is a sub-widget of the context panel, not a floating box: showing it
 // reveals the widget and opens the streaming block while the model is thinking.
 function showReasoning() {

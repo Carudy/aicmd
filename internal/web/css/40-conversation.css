@@ -422,6 +422,23 @@
     margin-left: auto;
 }
 
+/* The corner grip resizes the panel (bounded by initReplyNavResize). */
+.reply-nav-resize {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 14px;
+    height: 14px;
+    cursor: nwse-resize;
+    touch-action: none;
+    background: linear-gradient(135deg, transparent 50%, var(--border) 50%, var(--border) 62%, transparent 62%, transparent 74%, var(--border) 74%, var(--border) 86%, transparent 86%);
+    opacity: 0.7;
+}
+
+.reply-nav-resize:hover {
+    opacity: 1;
+}
+
 .reply-nav-list {
     display: flex;
     flex: 1 1 auto;
@@ -431,6 +448,7 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-gutter: stable;
+    padding-bottom: 10px;
 }
 
 .reply-nav-item {
