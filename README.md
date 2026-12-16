@@ -269,14 +269,15 @@ summarize_after_tokens = 200000
 # proxy = "http://127.0.0.1:7890"
 
 [tool]
-# Web search priority list: brave and/or tavily, comma-separated. First with a
-# key that answers wins; a failed provider (bad key, quota) falls through to the
-# next and the result says which answered and which failed.
+# Web search priority list: brave, tavily, searxng, comma-separated (default:
+# brave,tavily). First one that has a key/URL and answers wins; a failed
+# provider (bad key, quota, non-JSON) falls through to the next and the result
+# names which answered and which failed.
 search_provider = "tavily,brave"
 brave_api_key = "your-brave-key"     # env BRAVE_SEARCH_KEY or BRAVE_API_KEY
 # tavily_api_key = "your-tavily-key" # env TAVILY_API_KEY
-# searxng_url = "http://127.0.0.1:8504"  # self-hosted SearXNG, no key needed
-# search_provider = "searxng,brave,tavily"  # add searxng to the priority list
+# searxng_url = "http://127.0.0.1:8504"  # self-hosted SearXNG, no key needed (json format)
+# search_provider = "searxng,brave,tavily"  # put it first in the priority list
 # Paper search needs no API key; several sources are searched in parallel.
 # papersearch_source = "openalex,arxiv,crossref"  # any subset, comma-separated
 # openalex_api_key = "…"            # env OPENALEX_KEY; raises the free OpenAlex budget

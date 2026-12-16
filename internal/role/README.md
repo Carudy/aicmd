@@ -230,8 +230,8 @@ key; `devops` deliberately does not include this tool:
 
 ```bash
 pai -r latex "find recent arXiv papers about retrieval augmented generation evaluation"
-pai -r coder "find Crossref papers on distributed consensus and cite their DOIs"
-pai config set papersearch_source crossref  # default when the model omits source
+pai -r coder "find papers on distributed consensus and summarize them"
+pai config set papersearch_source "openalex,crossref"  # sources when the model omits one (default: all three)
 pai config set papersearch_email you@example.org  # optional Crossref polite pool
 pai config set context.paper_limit 16384   # bytes of formatted paper results
 ```

@@ -150,9 +150,10 @@ JSON mode — and the note is written for a successor agent rather than as a
 retelling: `GOAL`, `CURRENT` (with how far it got), `DECISIONS` (choice plus a
 compressed reason), `STATE` (identifiers verbatim: paths, hosts, versions,
 commands, error text), `CONSTRAINTS`, `PROBLEMS`, `OPEN`, `EARLIER`. Its size is
-bounded to about a quarter of the span (clamped to 400–4000 words), so it cannot
-come back nearly as large as its input; a note the provider cuts at its output
-limit is continued once rather than stored half-written.
+bounded to about a quarter of the span's estimated tokens, clamped to 400–4000
+(the request states that number as words), so it cannot come back nearly as
+large as its input; a note the provider cuts at its output limit is continued
+once rather than stored half-written.
 
 The prompt no longer has to *remember* what the user asked: `chat.SeedDirectives`
 copies the span's user instructions and accepted decisions (the model's own
