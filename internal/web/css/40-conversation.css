@@ -385,6 +385,7 @@
 
 .reply-nav-head {
     display: flex;
+    flex: 0 0 auto;
     align-items: center;
     gap: 4px;
     color: var(--muted);
@@ -416,19 +417,24 @@
 
 .reply-nav-item {
     display: block;
+    /* The list is a flex column inside a max-height box: without this, a list
+       taller than the box squeezes every item's height instead of scrolling,
+       and the labels are clipped on a short screen. */
+    flex: 0 0 auto;
     width: 100%;
-    padding: 4px 6px;
+    padding: 5px 6px;
     border: 1px solid transparent;
     border-radius: 6px;
     background: var(--soft);
     color: var(--ink);
     font-size: 12px;
-    line-height: 1.4;
+    line-height: 1.45;
     text-align: left;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     cursor: pointer;
+    min-height: 1.45em;
 }
 
 .reply-nav-item:hover,

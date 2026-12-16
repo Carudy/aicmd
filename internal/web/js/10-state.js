@@ -56,9 +56,10 @@ let sessionOffset = 0, historyOffset = 0, historyTotal = 0, historyRequest = 0, 
 // reader scrolling, and measuring there would silently stop the follow mid-run.
 let followTail = true;
 // The recent-reply index beside the transcript: its items point at the cards
-// paintConversation built, and collapsing it is a display preference only.
-let replyNavCards = [], replyNavCollapsed = false;
-const replyNavLimit = 10;
+// paintConversation built, and collapsing it is a display preference only. It
+// starts collapsed so it never covers the conversation until asked.
+let replyNavCards = [], replyNavCollapsed = true;
+const replyNavLimit = 20;
 let pendingID = null, pendingSession = null;
 let defaultModel = '', savedModel = '', liveModel = '', modelDirty = false, modelBlocked = true, modelApplying = false;
 let savedReasoning = '', reasoningDirty = false, reasoningApplying = false;

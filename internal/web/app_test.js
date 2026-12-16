@@ -1829,17 +1829,27 @@ async function verifyRetryAndNav() {
   assert.equal(calls[0][1].name, 'one');
   assert.equal(calls[0][1].seq, 1, 'retry drops the assistant reply at its persisted index');
 
-  // The recent-reply index lists replies by their reason, newest last.
+  // The recent-reply index lists replies by their reason, newest last, and
+  // starts collapsed so it covers nothing until asked.
   const nav = p.get('reply-nav');
   assert.equal(nav.hidden, false, 'with replies the index shows');
+  assert.equal(p.run('replyNavCollapsed'), true, 'the index starts collapsed');
+  assert.equal(descendants(nav).filter(n => n.className === 'reply-nav-item').length, 0, 'collapsed shows only the header');
+  p.run('replyNavCollapsed = false; paintReplyNav();');
   const items = descendants(nav).filter(n => n.className === 'reply-nav-item');
-  assert.equal(items.length, 1, 'one reply is listed');
+  assert.equal(items.length, 1, 'expanding lists the reply');
   assert.equal(items[0].textContent, 'task complete', 'the item is named by the reply reason');
-  // Collapsing leaves only the header.
+  // Collapsing leaves only the header again.
   p.run('replyNavCollapsed = true; paintReplyNav();');
   assert.equal(descendants(nav).filter(n => n.className === 'reply-nav-item').length, 0, 'collapsed hides the items');
-  p.run('replyNavCollapsed = false; paintReplyNav();');
-  assert.equal(descendants(nav).filter(n => n.className === 'reply-nav-item').length, 1, 'expanding shows them again');
+  // The index keeps the newest 20 replies.
+  const many = Array.from({length: 25}, (_, i) => historyTurn({Role:'assistant', Kind:'output', Content:JSON.stringify({action:'done', payload:'ok', reason:'reply ' + i})}));
+  p.run('$("history").replaceChildren()');
+  p.run('renderTurns(' + JSON.stringify(many) + '); replyNavCollapsed = false; paintReplyNav();');
+  const newest = descendants(nav).filter(n => n.className === 'reply-nav-item');
+  assert.equal(newest.length, 20, 'the index keeps the newest 20 replies');
+  assert.equal(newest[0].textContent, 'reply 5', 'the oldest kept is fifth');
+  assert.equal(newest[19].textContent, 'reply 24', 'the newest is last');
   // A group view has no conversation, so the index hides.
   p.run('groupName = "g"; paintReplyNav();');
   assert.equal(nav.hidden, true, 'the index is hidden over a group');

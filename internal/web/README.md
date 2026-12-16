@@ -254,6 +254,8 @@ rejected; there is no URL authentication.
 - `POST /api/service/demote`: `{ "name": "..." }`; 200 `{ "ok": true }`. Removes a
   session's schedule, watchers and queued events, keeping the transcript; refused
   while the session is running or leads a group.
+- The recent-reply index (`#reply-nav`) lists the newest 20 replies by reason,
+  starts collapsed, and is draggable by its heading (position kept locally).
 - The composer/card Retry pill calls `POST /api/retry`; it is also the quick
   way out of a stalled model wait (the server interrupts the run before
   truncating). A `done` answer and an `inform` report also carry a quiet **⧉**
