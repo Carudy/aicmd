@@ -29,9 +29,14 @@
         overflow-y: auto;
     }
     /* In a drawer the tab row is the top of the panel, so the wide screen's
-       roomy header padding would be dead space under the header. */
+       roomy header padding would be dead space under the header. The drawer
+       itself can scroll; keep that tab row pinned just under the page header. */
     #activity > header {
+        position: sticky;
+        top: var(--drawer-top);
+        z-index: 2;
         padding: 8px 12px 6px;
+        background: var(--panel);
     }
     #context-pane {
         padding-top: 8px;

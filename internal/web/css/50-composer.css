@@ -276,14 +276,26 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
     margin-top: 12px;
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    background: var(--panel);
+    padding: 8px 0 2px;
 }
 
 .pending-actions button {
     width: 100%;
 }
 
-/* Drag the confirmation card aside by its title. */
+/* Drag the confirmation card aside by its title. It is sticky so a long
+   command/diff body cannot scroll the heading out of reach, and the action row
+   sticks to the bottom for the same reason: the way to answer stays visible. */
 #pending-title {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--panel);
+    padding: 2px 0 6px;
     cursor: grab;
     user-select: none;
     touch-action: none;

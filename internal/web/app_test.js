@@ -1845,8 +1845,14 @@ async function verifyRetryAndNav() {
   assert.equal(p.run('replyNavCollapsed'), true, 'the index starts collapsed');
   assert.equal(descendants(nav).filter(n => n.className === 'reply-nav-item').length, 0, 'collapsed shows only the header');
   p.run('replyNavCollapsed = false; paintReplyNav();');
+  // The head (title + collapse + minimize) sits outside the scrolling list, so a
+  // long list cannot scroll the controls away.
+  assert.equal(nav.children[0].className, 'reply-nav-head', 'the head is the panel\'s first child');
+  assert.equal(nav.children[1].className, 'reply-nav-list', 'the list is the head\'s sibling scroll box');
   const items = descendants(nav).filter(n => n.className === 'reply-nav-item');
   assert.equal(items.length, 1, 'expanding lists the reply');
+  assert.equal(nav.children[1].children.includes(items[0]), true, 'items live inside the scrolling list');
+  assert.equal(nav.children[0].children.includes(items[0]), false, 'and not inside the fixed head');
   assert.equal(items[0].textContent, 'task complete', 'the item is named by the reply reason');
   // Collapsing leaves only the header again.
   p.run('replyNavCollapsed = true; paintReplyNav();');

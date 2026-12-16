@@ -214,6 +214,10 @@ function paintReplyNav() {
   head.append(toggle, text('span', 'Recent activities', 'reply-nav-title'), hide);
   nav.append(head);
   if (replyNavCollapsed) return;
+  // The head stays put; only the list below it scrolls, so the title and the
+  // minimize button never leave the panel when the list is longer than its box.
+  const list = text('div', '', 'reply-nav-list');
+  nav.append(list);
   for (const item of replyNavCards) {
     const btn = text('button', replyNavLabel(item), 'reply-nav-item');
     btn.type = 'button';
@@ -223,7 +227,7 @@ function paintReplyNav() {
       followTail = false;
       updateJumpButtons();
     };
-    nav.append(btn);
+    list.append(btn);
   }
 }
 

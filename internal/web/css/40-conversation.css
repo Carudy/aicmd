@@ -374,7 +374,10 @@
     gap: 4px;
     width: min(220px, 40%);
     max-height: 46%;
-    overflow-y: auto;
+    /* The panel itself does not scroll: the head (title + collapse + minimize)
+       stays fixed and the list below it is the scrollport, so scrolling the
+       list never hides the controls that close or collapse it. */
+    overflow: hidden;
     padding: 6px;
     border: 1px solid var(--border);
     border-radius: 10px;
@@ -417,6 +420,17 @@
 
 .reply-nav-hide {
     margin-left: auto;
+}
+
+.reply-nav-list {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 4px;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
 }
 
 .reply-nav-item {

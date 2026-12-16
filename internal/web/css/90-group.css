@@ -19,6 +19,12 @@
    right. Every action is the same height and padding so the row reads as a set,
    not as five buttons that happen to share a line. */
 .group-head {
+    /* The panel is the scrollport, so the head (with ✕ Close) sticks to its top:
+       scrolling a long roster or board never takes the way out off screen. */
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--panel);
     display: flex;
     align-items: center;
     flex-wrap: wrap;
@@ -289,6 +295,11 @@
 }
 
 .group-activity-head {
+    /* .group-activity is its own scroll box; keep the column labels in view. */
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--soft);
     border-bottom: 1px solid var(--border);
 }
 
