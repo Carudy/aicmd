@@ -1855,13 +1855,14 @@ async function verifyRetryAndNav() {
   ]) + ')');
   const cards = [...copy.get('history').children];
   const copyOf = card => descendants(card).find(n => n.tag === 'button' && n.className === 'turn-copy');
-  assert.equal(copyOf(cards[0]).textContent, '⧉ Copy', 'a done answer carries the copy pill');
-  assert.equal(copyOf(cards[1]).textContent, '⧉ Copy', 'a report carries the copy pill');
+  assert.equal(copyOf(cards[0]).textContent, '⧉', 'a done answer carries the copy glyph');
+  assert.equal(copyOf(cards[1]).textContent, '⧉', 'a report carries the copy glyph');
+  assert.equal(copyOf(cards[0]).title, 'Copy this reply as Markdown', 'and names itself in the tooltip');
   assert.equal(copyOf(cards[2]), undefined, 'a question carries no copy pill');
   await copyOf(cards[0]).onclick();
   await copyOf(cards[1]).onclick();
   assert.deepEqual(JSON.parse(copy.run('JSON.stringify(copied)')), ['**Built** the thing.', 'Report body'], 'copy copies the Markdown source, not rendered text');
-  assert.equal(copyOf(cards[0]).textContent, '✓ Copied', 'the pill confirms the copy');
+  assert.equal(copyOf(cards[0]).textContent, '✓', 'the glyph confirms the copy');
 }
 
 Promise.all([verifyWorkingDir(), verifySendFailure(), verifySendReconcile(), verifyStreamBackoff(), verifyAPITimeout(), verifyHistory(), verifyMetadata(), verifyCreate(), verifyModels(), verifyRewind(), verifyRole(), verifySessionList(), verifyDeleteOpen(), verifyModelOptions(), verifyComposer(), verifyJumpButtons(), verifyAuthGate(), verifyContext(), verifyDiagnostics(), verifySessionURL(), verifySessionLoading(), verifyTokenEstimate(), verifyCompressNow(), verifyIdentity(), verifyServiceMode(), verifyGroupPanel(), verifyGroupList(), verifyGroupWrites(), verifyMailCard(), verifySessionStateRefresh(), verifyGroupActivityWindow(), verifyRetryAndNav()]).then(() => console.log('web UI tests passed')).catch(e => { console.error(e); process.exitCode = 1; });

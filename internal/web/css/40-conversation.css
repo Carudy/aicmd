@@ -268,19 +268,21 @@
     border-left: 3px solid var(--accent);
     padding: 10px 12px;
 }
-/* Copy pill on a done answer or a service report: at the card's lower left,
-   under the prose it copies, so it never covers the text. */
+/* Copy glyph on a done answer or a service report: tucked into the card's
+   lower-left corner, a bare symbol with no fill of its own so it reads as part
+   of the surface rather than a control competing with the prose. */
 .turn-copy {
-    display: inline-block;
-    margin-top: 10px;
-    padding: 2px 8px;
-    font-size: 11px;
-    line-height: 1.5;
-    border: 1px solid var(--border);
+    position: absolute;
+    left: 8px;
+    bottom: 6px;
+    padding: 2px 4px;
+    font-size: 13px;
+    line-height: 1;
+    border: 0;
     border-radius: 6px;
-    background: var(--panel);
+    background: transparent;
     color: var(--muted);
-    opacity: 0.6;
+    opacity: 0.35;
     cursor: pointer;
     transition: opacity 0.15s ease, color 0.15s ease;
 }
@@ -288,9 +290,9 @@
 .turn-copy:hover,
 .turn-copy:focus-visible,
 .turn:hover .turn-copy {
-    opacity: 1;
+    opacity: 0.9;
+    background: var(--soft);
     color: var(--accent);
-    border-color: var(--accent);
 }
 
 /* A turn's timestamp: a quiet footnote at the card's lower right. */

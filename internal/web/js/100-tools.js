@@ -118,22 +118,24 @@ async function copyReplyText(value) {
   area.remove();
   if (!ok) throw new Error('copy failed');
 }
-// A done answer or a report is what a reader takes out of the page: the pill
-// at the card's lower left copies its text, so the action is discoverable
-// without covering the prose.
+// A done answer or a report is what a reader takes out of the page: a quiet
+// glyph at the card's lower-left corner copies its text. It is deliberately
+// small and only a symbol — the tooltip names it — so it never competes with
+// the prose it sits beside.
 function copyReply(node, value) {
   const content = typeof value === 'string' ? value : (value === undefined ? '' : JSON.stringify(value));
   if (!content) return;
-  const button = text('button', '⧉ Copy', 'turn-copy');
+  const button = text('button', '⧉', 'turn-copy');
   button.type = 'button';
   button.title = 'Copy this reply as Markdown';
+  button.setAttribute('aria-label', 'Copy this reply as Markdown');
   let reset = null;
   button.onclick = async () => {
     try {
       await copyReplyText(content);
-      button.textContent = '✓ Copied';
+      button.textContent = '✓';
       clearTimeout(reset);
-      reset = setTimeout(() => { button.textContent = '⧉ Copy'; reset = null; }, 1500);
+      reset = setTimeout(() => { button.textContent = '⧉'; reset = null; }, 1500);
     } catch (e) { error(e); }
   };
   node.append(button);

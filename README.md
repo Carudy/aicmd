@@ -1054,8 +1054,8 @@ reached"* (HTTP 429): finish one, or raise `max_active_sessions`.
 - Every assistant reply (and a user instruction, which drops its answer) carries
   a **↻ Retry** pill: it interrupts a running activation, drops that reply and
   every later turn (into the rolling backup), and asks the model to answer again
-  from what remains. **✅ Complete** answers and **📢 PAI** reports carry a **⧉
-  Copy** pill at the card's lower left that copies the reply's Markdown source.
+  from what remains. **✅ Complete** answers and **📢 PAI** reports carry a quiet **⧉**
+  glyph in the card's lower-left corner that copies the reply's Markdown source.
 
 ### Attaching from the terminal
 

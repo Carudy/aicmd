@@ -256,9 +256,9 @@ rejected; there is no URL authentication.
   while the session is running or leads a group.
 - The composer/card Retry pill calls `POST /api/retry`; it is also the quick
   way out of a stalled model wait (the server interrupts the run before
-  truncating). A `done` answer and an `inform` report also carry a **⧉ Copy**
-  pill at the card's lower left that copies the reply's Markdown source (the
-  Clipboard API, with a hidden-textarea fallback), not the rendered DOM.
+  truncating). A `done` answer and an `inform` report also carry a quiet **⧉**
+  glyph in the card's lower-left corner that copies the reply's Markdown source
+  (the Clipboard API, with a hidden-textarea fallback), not the rendered DOM.
 - `POST /api/rewind`: `{ "name": "...", "keep": N, "backup": true|false }`;
   202 `{ "ok": true }`. Requires an idle session (else 409); `keep < 0` is 400.
   Keeps the first `keep` turns and drops the rest, retiring the runtime. `backup`
