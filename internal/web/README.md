@@ -254,7 +254,7 @@ rejected; there is no URL authentication.
 - `POST /api/service/demote`: `{ "name": "..." }`; 200 `{ "ok": true }`. Removes a
   session's schedule, watchers and queued events, keeping the transcript; refused
   while the session is running or leads a group.
-- The recent-reply index (`#reply-nav`) lists the newest 20 replies by reason,
+- The recent-activities index (`#reply-nav`) lists the newest 20 replies by reason,
   starts collapsed, and is draggable by its heading (position kept locally).
   Its head's **–** button hides it; `#toggle-reply-nav` (left of the settings
   gear) restores it, and the hidden choice is stored locally.

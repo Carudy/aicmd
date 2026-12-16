@@ -204,14 +204,14 @@ function paintReplyNav() {
   const head = text('div', '', 'reply-nav-head');
   const toggle = text('button', replyNavCollapsed ? '▸' : '▾', 'reply-nav-toggle');
   toggle.type = 'button';
-  toggle.title = replyNavCollapsed ? 'Show recent replies' : 'Collapse recent replies';
+  toggle.title = replyNavCollapsed ? 'Show recent activities' : 'Collapse recent activities';
   toggle.onclick = () => { replyNavCollapsed = !replyNavCollapsed; paintReplyNav(); };
   const hide = text('button', '–', 'reply-nav-toggle reply-nav-hide');
   hide.type = 'button';
-  hide.title = 'Hide the recent-replies index';
-  hide.setAttribute('aria-label', 'Hide recent replies');
+  hide.title = 'Hide the recent-activities index';
+  hide.setAttribute('aria-label', 'Hide recent activities');
   hide.onclick = () => setReplyNavHidden(true);
-  head.append(toggle, text('span', 'Replies', 'reply-nav-title'), hide);
+  head.append(toggle, text('span', 'Recent activities', 'reply-nav-title'), hide);
   nav.append(head);
   if (replyNavCollapsed) return;
   for (const item of replyNavCards) {
