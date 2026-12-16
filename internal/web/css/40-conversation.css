@@ -366,14 +366,16 @@
    shortcut, not chrome: hidden when there are no replies and collapsible. */
 #reply-nav {
     position: absolute;
-    top: 40px;
+    /* Below the service bar / title area: the top of the conversation holds the
+       resident service's details, which the index must not cover. */
+    top: 30%;
     right: 28px;
     z-index: 3;
     display: flex;
     flex-direction: column;
     gap: 4px;
     width: min(220px, 40%);
-    max-height: 46%;
+    max-height: 42%;
     /* The panel itself does not scroll: the head (title + collapse + minimize)
        stays fixed and the list below it is the scrollport, so scrolling the
        list never hides the controls that close or collapse it. */

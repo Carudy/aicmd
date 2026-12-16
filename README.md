@@ -1040,7 +1040,7 @@ reached"* (HTTP 429): finish one, or raise `max_active_sessions`.
   and sends the edited text; **Send + backup** first copies the dropped turns into
   a rolling `<name>.rewind-backup` session. `[session] rewind_backup` only sets
   the default when an API client omits the choice.
-- The **Recent activities** index (top-right of the conversation, starts collapsed)
+- The **Recent activities** index (right of the conversation, starts expanded below the service bar)
   lists the newest 20 model replies by their reason; click one to scroll to its
   card. It can be dragged by its heading and resized by its corner grip (bounded,
   both remembered locally). The head's **–** button hides it; the **▤** button

@@ -1839,12 +1839,11 @@ async function verifyRetryAndNav() {
   assert.equal(calls[0][1].seq, 1, 'retry drops the assistant reply at its persisted index');
 
   // The recent-reply index lists replies by their reason, newest last, and
-  // starts collapsed so it covers nothing until asked.
+  // starts expanded.
   const nav = p.get('reply-nav');
   assert.equal(nav.hidden, false, 'with replies the index shows');
-  assert.equal(p.run('replyNavCollapsed'), true, 'the index starts collapsed');
-  assert.equal(descendants(nav).filter(n => n.className === 'reply-nav-item').length, 0, 'collapsed shows only the header');
-  p.run('replyNavCollapsed = false; paintReplyNav();');
+  assert.equal(p.run('replyNavCollapsed'), false, 'the index starts expanded');
+  assert.equal(descendants(nav).filter(n => n.className === 'reply-nav-item').length, 1, 'expanded lists the reply');
   // The head (title + collapse + minimize) sits outside the scrolling list, so a
   // long list cannot scroll the controls away.
   assert.equal(nav.children[0].className, 'reply-nav-head', 'the head is the panel\'s first child');
@@ -1861,10 +1860,12 @@ async function verifyRetryAndNav() {
   assert.deepEqual(size('clampReplyNavSize(900, 900, 800, 600)'), {width: 480, height: 480}, 'a huge drag clamps to the maximum');
   assert.deepEqual(size('clampReplyNavSize(260, 300, 800, 600)'), {width: 260, height: 300}, 'a size in range is kept');
   assert.equal(items[0].textContent, 'task complete', 'the item is named by the reply reason');
-  // Collapsing leaves only the header again.
+  // Collapsing leaves only the header; expanding brings the list back.
   p.run('replyNavCollapsed = true; paintReplyNav();');
   assert.equal(descendants(nav).filter(n => n.className === 'reply-nav-item').length, 0, 'collapsed hides the items');
   assert.equal(descendants(nav).some(n => n.className === 'reply-nav-resize'), false, 'collapsed shows no resize grip');
+  p.run('replyNavCollapsed = false; paintReplyNav();');
+  assert.equal(descendants(nav).filter(n => n.className === 'reply-nav-item').length, 1, 'expanding lists it again');
   // The index keeps the newest 20 replies.
   const many = Array.from({length: 25}, (_, i) => historyTurn({Role:'assistant', Kind:'output', Content:JSON.stringify({action:'done', payload:'ok', reason:'reply ' + i})}));
   p.run('$("history").replaceChildren()');

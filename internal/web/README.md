@@ -255,7 +255,7 @@ rejected; there is no URL authentication.
   session's schedule, watchers and queued events, keeping the transcript; refused
   while the session is running or leads a group.
 - The recent-activities index (`#reply-nav`) lists the newest 20 replies by reason,
-  starts collapsed, is draggable by its heading and resizable by a corner grip
+  starts expanded, is draggable by its heading and resizable by a corner grip
   (bounded to 160×80 .. 480 wide/80% tall; position and size kept locally).
   Its head's **–** button hides it; `#toggle-reply-nav` (left of the settings
   gear) restores it, and the hidden choice is stored locally.

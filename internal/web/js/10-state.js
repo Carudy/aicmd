@@ -57,8 +57,9 @@ let sessionOffset = 0, historyOffset = 0, historyTotal = 0, historyRequest = 0, 
 let followTail = true;
 // The recent-reply index beside the transcript: its items point at the cards
 // paintConversation built, and collapsing it is a display preference only. It
-// starts collapsed so it never covers the conversation until asked.
-let replyNavCards = [], replyNavCollapsed = true, replyNavHidden = false;
+// starts expanded (its default position sits below the service bar); collapse
+// it by its head when the conversation needs the room.
+let replyNavCards = [], replyNavCollapsed = false, replyNavHidden = false;
 const replyNavLimit = 20;
 let pendingID = null, pendingSession = null;
 let defaultModel = '', savedModel = '', liveModel = '', modelDirty = false, modelBlocked = true, modelApplying = false;
