@@ -11,7 +11,7 @@ import (
 
 func TestPapersearchConfig(t *testing.T) {
 	cfg := defaultConfig()
-	if cfg.PaperSearchSource != "arxiv" || cfg.PaperSearchEmail != "" || cfg.Context.PaperLimit != 16384 {
+	if cfg.PaperSearchSource != "openalex,arxiv,crossref" || cfg.PaperSearchEmail != "" || cfg.Context.PaperLimit != 16384 {
 		t.Fatalf("defaults: %+v", cfg)
 	}
 	var raw tomlConfig
@@ -41,7 +41,7 @@ func TestPapersearchTemplateMerge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`# papersearch_source = "arxiv"`, `# papersearch_email = "you@example.org"`, `# paper_limit = 16384`} {
+	for _, want := range []string{`# papersearch_source = "openalex,arxiv,crossref"`, `# papersearch_email = "you@example.org"`, `# paper_limit = 16384`} {
 		if !strings.Contains(string(data), want) {
 			t.Errorf("missing commented option %q", want)
 		}

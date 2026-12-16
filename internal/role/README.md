@@ -242,14 +242,15 @@ pai config set context.paper_limit 16384   # bytes of formatted paper results
 {"source":"arxiv","query":"\"decision tree\" homomorphic","limit":5,"year_from":2023,"sort":"relevance","match":"any","offset":0}
 ```
 
-- **Sources:** arXiv is strongest for CS/math/physics preprints; Crossref searches
-  DOI/bibliographic metadata across disciplines, but abstracts are often absent.
-  One provider is queried per call; neither is a comprehensive scholarly index.
-- **Options:** `source` is optional (default `arxiv`, configurable); `query` is
-  required plain-text keywords, not provider syntax. `limit` defaults to 5
+- **Sources:** OpenAlex covers journals/conferences with citation counts and
+  open-access links; arXiv is strongest for CS/math/physics preprints; Crossref
+  searches DOI/bibliographic metadata across disciplines, abstracts often absent.
+  By default all three are queried in parallel and merged; name one source to
+  restrict, or a comma-separated list to choose the set.
+- **Options:** `source` is optional (default `openalex,arxiv,crossref`); `query`
+  is required plain-text keywords, not provider syntax. `limit` defaults to 5
   (maximum 20), `year_from`/`year_to` are inclusive, and `sort` is `relevance`
-  or `newest`. arXiv dates refer to first submission; Crossref dates refer to
-  publication. `offset` (0-based) walks a result set.
+  or `newest`. `offset` (0-based) walks a single-source result set.
 - **Matching:** searching is lexical, so include your own variants and wrap exact
   phrases in `"double quotes"`. Any provider operators or field prefixes you
   write (`AND`, `ti:`) are treated as literal words. `match` defaults to all-of,
@@ -259,7 +260,9 @@ pai config set context.paper_limit 16384   # bytes of formatted paper results
   always relevance-ranks any-of keywords, so `match:"all"` is refused there.
 - **Diagnostics:** every result header reports the query actually sent, the match
   mode used, the provider's candidate count, the year filter, the sort, and the
-  next offset. That separates a genuinely empty result from a too-narrow or
+  next offset (single-source). A multi-source search lists each source's status
+  under Sources, including one that failed beside records another returned. That
+  separates a genuinely empty result from a too-narrow or
   misdirected query, so a repeat search can change something real. Crossref
   records also show that provider's relevance score (not comparable across sources).
 - **Output:** original titles, authors, dates, identifiers, URLs, and available

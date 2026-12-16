@@ -258,6 +258,7 @@ type tomlConfig struct {
 		// SearxngURL is a self-hosted SearXNG instance's base URL (no key);
 		// empty means the searxng provider is not configured.
 		SearxngURL        string   `toml:"searxng_url"`
+		OpenAlexAPIKey    string   `toml:"openalex_api_key"`
 		PaperSearchSource string   `toml:"papersearch_source"`
 		PaperSearchEmail  string   `toml:"papersearch_email"`
 		TrustedCmds       []string `toml:"trusted_cmds"`
@@ -333,11 +334,16 @@ type UserConfig struct {
 	// Proxy is the HTTP proxy for outbound calls; empty means proxy-from-environment.
 	Proxy string
 	// SearchProviders is the ordered priority list of web search backends.
-	SearchProviders   []string
-	SearchProvider    string
-	BraveAPIKey       string
-	TavilyAPIKey      string
-	SearxngURL        string
+	SearchProviders []string
+	SearchProvider  string
+	BraveAPIKey     string
+	TavilyAPIKey    string
+	SearxngURL      string
+	// OpenAlexAPIKey raises the OpenAlex daily budget; the env fallback is
+	// OPENALEX_API_KEY or OPENALEX_KEY. OpenAlex works without one.
+	OpenAlexAPIKey string
+	// PaperSearchSource is a source or comma-separated list (openalex, arxiv,
+	// crossref); several sources are queried in parallel and merged.
 	PaperSearchSource string
 	// PaperSearchEmail optionally identifies Crossref requests for its polite pool.
 	PaperSearchEmail string
@@ -425,6 +431,7 @@ func (cfg *UserConfig) Redacted() *UserConfig {
 	}
 	dup.TavilyAPIKey = MaskSecret(cfg.TavilyAPIKey)
 	dup.BraveAPIKey = MaskSecret(cfg.BraveAPIKey)
+	dup.OpenAlexAPIKey = MaskSecret(cfg.OpenAlexAPIKey)
 	dup.Conn.Token = MaskSecret(cfg.Conn.Token)
 	return &dup
 }
@@ -505,7 +512,7 @@ func defaultConfig() *UserConfig {
 	return &UserConfig{
 		DefaultModel:      "deepseek:deepseek-v4-flash",
 		DefaultRole:       "devops",
-		PaperSearchSource: "arxiv",
+		PaperSearchSource: "openalex,arxiv,crossref",
 		Streaming:         true,
 		ProvidersConfigs:  make(map[string]ProviderConfig),
 		Context: ContextConfig{
@@ -569,6 +576,7 @@ func (cfg *UserConfig) fromTOML(raw *tomlConfig) {
 	cfg.BraveAPIKey = strings.TrimSpace(raw.Tool.BraveAPIKey)
 	cfg.TavilyAPIKey = strings.TrimSpace(raw.Tool.TavilyAPIKey)
 	cfg.SearxngURL = strings.TrimSpace(raw.Tool.SearxngURL)
+	cfg.OpenAlexAPIKey = strings.TrimSpace(raw.Tool.OpenAlexAPIKey)
 	if raw.Tool.PaperSearchSource != "" {
 		cfg.PaperSearchSource = strings.ToLower(strings.TrimSpace(raw.Tool.PaperSearchSource))
 	}

@@ -28,10 +28,15 @@ See the [module map](../organization.md) for the execution/approval split.
 - `IsTrustedPath` / `IsTrustedPathAt` evaluate configured workspace roots.
 - `RemoteManager` manages SSH execution; `NewRemoteManager` configures the
   optional remote-shell wrapper.
-- `Search` returns Tavily web-search results using the supplied search API key.
-- `PaperSearch` searches fixed public arXiv/Crossref APIs without keys, normalizes
-  metadata and original abstracts, and shares cancellable provider throttles
-  across sessions in one process. Optional contact identifies Crossref requests.
+- `Search` returns web-search results from pluggable providers (Brave, Tavily,
+  SearXNG). The ordered priority list picks the first provider with a key or URL
+  that answers; a failed provider falls through and is named in the result.
+- `PaperSearch` searches OpenAlex, arXiv and Crossref (no key needed; OpenAlex
+  works best with a free key), normalizes metadata and original abstracts, and
+  shares cancellable provider throttles across sessions in one process. Several
+  named sources are queried in parallel and merged; a failed source is reported
+  in `Sources` beside the records another returned. Optional contact identifies
+  Crossref requests.
 - `PaperSearchRequest.Normalize` validates/defaults the object payload, including
   the `match` mode and pagination `offset`. arXiv keywords are quoted (so a
   model's operators cannot become query syntax), joined all-of or any-of, and a
@@ -40,8 +45,10 @@ See the [module map](../organization.md) for the execution/approval split.
   match mode and fallback, candidate count, offset, year filter, sort, and
   Crossref scores — so a caller can tell a genuine zero from a broken query.
   `Format` bounds UTF-8 output by complete records, preserving identifiers and
-  marking unavailable/truncated abstracts and omitted records. It does not
-  retrieve full text, infer peer review, or generate AI summaries.
+  marking unavailable/truncated abstracts and omitted records. OpenAlex records
+  carry a citation count (`CitedBy`); a multi-source result lists per-source
+  statuses. It does not retrieve full text, infer peer review, or generate AI
+  summaries.
 
 ## Boundaries
 

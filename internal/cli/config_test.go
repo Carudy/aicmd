@@ -39,7 +39,7 @@ func TestConfigPapersearchRoundTrip(t *testing.T) {
 		t.Fatal(out.String())
 	}
 	cfg, err := config.LoadUserConfig()
-	if err != nil || cfg.PaperSearchSource != "arxiv" {
+	if err != nil || cfg.PaperSearchSource != "openalex,arxiv,crossref" {
 		t.Fatalf("unset did not restore default: %+v %v", cfg, err)
 	}
 }

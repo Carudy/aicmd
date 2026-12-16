@@ -52,7 +52,9 @@ func newPaperTestClient(t *testing.T, handler http.HandlerFunc) *paperClient {
 	t.Cleanup(server.Close)
 	return &paperClient{
 		httpClient: server.Client(), arxivEndpoint: server.URL + "/arxiv", crossrefEndpoint: server.URL + "/crossref",
-		arxivLimiter: newPaperLimiter(0, true), crossrefLimiter: newPaperLimiter(0, false),
+		openalexEndpoint: server.URL + "/openalex",
+		arxivLimiter:     newPaperLimiter(0, true), crossrefLimiter: newPaperLimiter(0, false),
+		openalexLimiter: newPaperLimiter(0, false),
 	}
 }
 
@@ -64,13 +66,27 @@ func TestPaperNormalize(t *testing.T) {
 	if err := request.Normalize(""); err != nil {
 		t.Fatal(err)
 	}
-	want := PaperSearchRequest{Source: "arxiv", Query: "宇宙", Limit: 5, YearFrom: 1, YearTo: 9999, Sort: "relevance"}
-	if request != want {
+	want := PaperSearchRequest{Source: "openalex,arxiv,crossref", Sources: []string{"openalex", "arxiv", "crossref"}, Query: "宇宙", Limit: 5, YearFrom: 1, YearTo: 9999, Sort: "relevance"}
+	if !reflect.DeepEqual(request, want) {
 		t.Fatalf("got %+v, want %+v", request, want)
 	}
 	request = PaperSearchRequest{Query: strings.Repeat("宇", 1000), Limit: 20, Sort: " NEWEST "}
 	if err := request.Normalize(" CROSSREF "); err != nil || request.Source != "crossref" || request.Sort != "newest" {
 		t.Fatalf("normalize: %+v, %v", request, err)
+	}
+	// A comma-separated source list is normalized, deduplicated and kept in
+	// order; the joined form is the display Source.
+	request = PaperSearchRequest{Query: "x", Source: " OpenAlex , arxiv,openalex,crossref "}
+	if err := request.Normalize(""); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(request.Sources, []string{"openalex", "arxiv", "crossref"}) || request.Source != "openalex,arxiv,crossref" {
+		t.Fatalf("multi-source normalize: %+v", request)
+	}
+	// An empty source with no default falls back to the parallel default.
+	request = PaperSearchRequest{Query: "x"}
+	if err := request.Normalize(""); err != nil || !reflect.DeepEqual(request.Sources, []string{"openalex", "arxiv", "crossref"}) {
+		t.Fatalf("default sources: %+v %v", request, err)
 	}
 	for name, req := range map[string]PaperSearchRequest{
 		"blank": {Query: " \n\t "}, "long": {Query: strings.Repeat("宇", 1001)},

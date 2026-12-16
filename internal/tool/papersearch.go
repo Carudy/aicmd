@@ -3,6 +3,7 @@ package tool
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -19,13 +20,17 @@ const (
 const paperSearchMaxOffset = 10000
 
 // PaperSearchRequest describes a bibliographic search, not an AI-generated answer.
+// Source names one source or a comma-separated list; several sources are
+// searched concurrently and their records merged. Sources is the parsed list
+// after Normalize.
 type PaperSearchRequest struct {
-	Source   string `json:"source"`
-	Query    string `json:"query"`
-	Limit    int    `json:"limit"`
-	YearFrom int    `json:"year_from"`
-	YearTo   int    `json:"year_to"`
-	Sort     string `json:"sort"`
+	Source   string   `json:"source"`
+	Sources  []string `json:"-"`
+	Query    string   `json:"query"`
+	Limit    int      `json:"limit"`
+	YearFrom int      `json:"year_from"`
+	YearTo   int      `json:"year_to"`
+	Sort     string   `json:"sort"`
 	// Match controls how several keywords combine. Empty (the default) tries
 	// all-of first and falls back to relevance-ranked any-of only when the
 	// stricter query matches nothing; "all" forces all-of and "any" forces any-of.
@@ -43,12 +48,33 @@ func (r *PaperSearchRequest) Normalize(defaultSource string) error {
 	if r.Source == "" {
 		r.Source = strings.ToLower(strings.TrimSpace(defaultSource))
 		if r.Source == "" {
-			r.Source = "arxiv"
+			r.Source = "openalex,arxiv,crossref"
 		}
 	}
-	if r.Source != "arxiv" && r.Source != "crossref" {
-		return fmt.Errorf("papersearch source must be arxiv or crossref")
+	r.Sources = nil
+	for _, part := range strings.Split(r.Source, ",") {
+		part = strings.ToLower(strings.TrimSpace(part))
+		if part == "" {
+			continue
+		}
+		if part != "openalex" && part != "arxiv" && part != "crossref" {
+			return fmt.Errorf("papersearch source must be openalex, arxiv or crossref, got %q", part)
+		}
+		seen := false
+		for _, existing := range r.Sources {
+			if existing == part {
+				seen = true
+				break
+			}
+		}
+		if !seen {
+			r.Sources = append(r.Sources, part)
+		}
 	}
+	if len(r.Sources) == 0 {
+		return fmt.Errorf("papersearch source must be openalex, arxiv or crossref")
+	}
+	r.Source = strings.Join(r.Sources, ",")
 	if r.Limit == 0 {
 		r.Limit = 5
 	}
@@ -96,6 +122,21 @@ type Paper struct {
 	Abstract string   `json:"abstract"`
 	Type     string   `json:"type"`
 	Score    float64  `json:"score"`
+	// CitedBy is the citation count when the provider reports one (OpenAlex);
+	// 0 otherwise. Source names the provider for a multi-source search.
+	CitedBy int    `json:"cited_by,omitempty"`
+	Source  string `json:"source,omitempty"`
+}
+
+// PaperSourceStatus reports one source of a concurrent search: whether it
+// answered, its candidate count, how many records it supplied, or why it
+// failed. A failed source does not fail the search when another answered.
+type PaperSourceStatus struct {
+	Source     string `json:"source"`
+	OK         bool   `json:"ok"`
+	Candidates int    `json:"candidates,omitempty"`
+	Papers     int    `json:"papers,omitempty"`
+	Error      string `json:"error,omitempty"`
 }
 
 // PaperSearchResult carries both the records and the diagnostics needed to tell a
@@ -120,10 +161,18 @@ type PaperSearchResult struct {
 	Sort        string
 	RetrievedAt time.Time
 	Papers      []Paper
+	// Sources is populated for a multi-source search: one status per source
+	// queried, including failures when another source answered.
+	Sources []PaperSourceStatus `json:"sources,omitempty"`
 }
 
 // NextOffset returns the offset to continue from, or 0 when the end was reached.
+// A multi-source search merges several provider rankings, so it has no single
+// next offset.
 func (r *PaperSearchResult) NextOffset() int {
+	if len(r.Sources) > 0 {
+		return 0
+	}
 	next := r.Offset + len(r.Papers)
 	if len(r.Papers) == 0 || next >= r.Candidates {
 		return 0
@@ -134,7 +183,20 @@ func (r *PaperSearchResult) NextOffset() int {
 // PaperSearch uses fixed public endpoints and process-wide provider throttles.
 // contactEmail is optional Crossref polite-pool identification, not a credential.
 func PaperSearch(ctx context.Context, req PaperSearchRequest, contactEmail string) (*PaperSearchResult, error) {
-	return defaultPaperClient.search(ctx, req, contactEmail)
+	return PaperSearchWithKey(ctx, req, contactEmail, "")
+}
+
+// PaperSearchWithKey is PaperSearch with an explicit OpenAlex API key; an empty
+// key falls back to OPENALEX_API_KEY or OPENALEX_KEY from the environment.
+func PaperSearchWithKey(ctx context.Context, req PaperSearchRequest, contactEmail, openAlexKey string) (*PaperSearchResult, error) {
+	c := defaultPaperClient
+	c.openalexAPIKey = strings.TrimSpace(openAlexKey)
+	// An omitted source uses the same parallel default as the config, rather
+	// than the internal client's single-source arxiv default.
+	if strings.TrimSpace(req.Source) == "" {
+		req.Source = "openalex,arxiv,crossref"
+	}
+	return c.search(ctx, req, contactEmail)
 }
 
 // header renders the diagnostic block shown before the records.
@@ -143,6 +205,29 @@ func (r *PaperSearchResult) header() string {
 	status := "ok"
 	if len(r.Papers) == 0 {
 		status = "empty"
+	}
+	if len(r.Sources) > 0 {
+		fmt.Fprintf(&b, "Paper search: %s\nStatus: %s\nQuery: %s\nSources:\n", r.Source, status, r.Query)
+		for _, s := range r.Sources {
+			if s.OK {
+				fmt.Fprintf(&b, "  %s: ok (%d candidates, %d papers)\n", s.Source, s.Candidates, s.Papers)
+			} else {
+				fmt.Fprintf(&b, "  %s: failed: %s\n", s.Source, paperText(s.Error, "error"))
+			}
+		}
+		if r.YearFrom != 0 || r.YearTo != 0 {
+			from, to := r.YearFrom, r.YearTo
+			if from == 0 {
+				from = 1
+			}
+			if to == 0 {
+				to = 9999
+			}
+			fmt.Fprintf(&b, "Years: %d–%d\n", from, to)
+		}
+		fmt.Fprintf(&b, "Sort: %s\n", r.sortLabel())
+		fmt.Fprintf(&b, "Retrieved: %s\n", r.RetrievedAt.UTC().Format(time.RFC3339))
+		return b.String()
 	}
 	fmt.Fprintf(&b, "Paper search: %s\nStatus: %s\nQuery: %s\n", r.Source, status, r.Query)
 	if r.QuerySent != "" {
@@ -176,10 +261,15 @@ func (r *PaperSearchResult) sortLabel() string {
 	if r.Sort != "newest" {
 		return "relevance"
 	}
-	if r.Source == "arxiv" {
+	switch r.Source {
+	case "arxiv":
 		return "newest (arXiv first-submitted date)"
+	case "crossref":
+		return "newest (Crossref publication date)"
+	case "openalex":
+		return "newest (OpenAlex publication date)"
 	}
-	return "newest (Crossref publication date)"
+	return "newest (provider publication date)"
 }
 
 // Format includes only complete records. It reserves room for the diagnostic
@@ -239,6 +329,10 @@ func formatPaper(index int, p Paper) string {
 	fields := []struct{ name, value string }{
 		{"ID", p.ID}, {"DOI", p.DOI}, {"arXiv ID", p.ArxivID}, {"URL", p.URL},
 		{"Authors", strings.Join(p.Authors, "; ")}, {"Date", p.Date}, {"Venue", p.Venue}, {"Type", p.Type},
+		{"Source", p.Source},
+	}
+	if p.CitedBy > 0 {
+		fields = append(fields, struct{ name, value string }{"Cited by", strconv.Itoa(p.CitedBy)})
 	}
 	for _, field := range fields {
 		if field.value != "" {

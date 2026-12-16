@@ -277,9 +277,10 @@ brave_api_key = "your-brave-key"     # env BRAVE_SEARCH_KEY or BRAVE_API_KEY
 # tavily_api_key = "your-tavily-key" # env TAVILY_API_KEY
 # searxng_url = "http://127.0.0.1:8504"  # self-hosted SearXNG, no key needed
 # search_provider = "searxng,brave,tavily"  # add searxng to the priority list
-# Paper search needs no API key. Optional default source and Crossref contact:
-# papersearch_source = "arxiv"      # arxiv | crossref
-# papersearch_email = "you@example.org"
+# Paper search needs no API key; several sources are searched in parallel.
+# papersearch_source = "openalex,arxiv,crossref"  # any subset, comma-separated
+# openalex_api_key = "…"            # env OPENALEX_KEY; raises the free OpenAlex budget
+# papersearch_email = "you@example.org"  # Crossref polite pool, optional
 trusted_cmds = [
     "ls", "cat", "grep", "pwd", "which",
 ]

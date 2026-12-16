@@ -143,8 +143,11 @@ elide_keep_read_turns = 25
 # list above to use it.
 # searxng_url    = "http://127.0.0.1:8504"
 
-# Keyless academic search: arxiv (default) or crossref.
-# papersearch_source = "arxiv"
+# Academic search sources: openalex, arxiv, crossref. A comma-separated list
+# searches them in parallel and merges the records. Default: the three above.
+# papersearch_source = "openalex,arxiv,crossref"
+# OpenAlex works without a key (small shared budget); a free key raises it.
+# openalex_api_key = "…"   (env OPENALEX_API_KEY or OPENALEX_KEY)
 # Optional contact sent to Crossref's polite pool; not an API key.
 # papersearch_email = "you@example.org"
 
@@ -317,6 +320,7 @@ func ResetTemplate(path string) error {
 	for _, key := range []struct{ name, value string }{
 		{"brave_api_key", raw.Tool.BraveAPIKey},
 		{"tavily_api_key", raw.Tool.TavilyAPIKey},
+		{"openalex_api_key", raw.Tool.OpenAlexAPIKey},
 	} {
 		if key.value != "" {
 			if err := SetScalar(path, "tool", key.name, strconv.Quote(key.value)); err != nil {

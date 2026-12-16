@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -74,8 +75,11 @@ type paperClient struct {
 	httpClient       *http.Client
 	arxivEndpoint    string
 	crossrefEndpoint string
+	openalexEndpoint string
 	arxivLimiter     *paperLimiter
 	crossrefLimiter  *paperLimiter
+	openalexLimiter  *paperLimiter
+	openalexAPIKey   string
 }
 
 var defaultPaperClient = paperClient{
@@ -88,8 +92,12 @@ var defaultPaperClient = paperClient{
 	},
 	arxivEndpoint:    "https://export.arxiv.org/api/query",
 	crossrefEndpoint: "https://api.crossref.org/works",
+	openalexEndpoint: "https://api.openalex.org/works",
 	arxivLimiter:     newPaperLimiter(3*time.Second, true),
 	crossrefLimiter:  newPaperLimiter(time.Second, false),
+	// OpenAlex's anonymous budget is tiny; spacing keeps one session from
+	// spending it in a burst.
+	openalexLimiter: newPaperLimiter(500*time.Millisecond, false),
 }
 
 func (c *paperClient) search(ctx context.Context, req PaperSearchRequest, contactEmail string) (*PaperSearchResult, error) {
@@ -98,10 +106,113 @@ func (c *paperClient) search(ctx context.Context, req PaperSearchRequest, contac
 	}
 	ctx, cancel := context.WithTimeout(ctx, paperSearchTimeout)
 	defer cancel()
-	if req.Source == "arxiv" {
-		return c.searchArxiv(ctx, req)
+	if len(req.Sources) > 1 {
+		return c.searchAll(ctx, req, contactEmail)
 	}
-	return c.searchCrossref(ctx, req, contactEmail)
+	switch req.Sources[0] {
+	case "openalex":
+		return c.searchOpenAlex(ctx, req, c.openalexAPIKey)
+	case "arxiv":
+		return c.searchArxiv(ctx, req)
+	default:
+		return c.searchCrossref(ctx, req, contactEmail)
+	}
+}
+
+// searchAll queries every requested source concurrently and merges the records
+// in the order the sources were named. A failed source is recorded in Sources;
+// the search still succeeds when any source answered. Only a total failure (no
+// source returned) is an error, and it names each failure.
+func (c *paperClient) searchAll(ctx context.Context, req PaperSearchRequest, contactEmail string) (*PaperSearchResult, error) {
+	type result struct {
+		idx int
+		sr  *PaperSearchResult
+		err error
+	}
+	results := make([]result, len(req.Sources))
+	var wg sync.WaitGroup
+	for i, source := range req.Sources {
+		wg.Add(1)
+		go func(i int, source string) {
+			defer wg.Done()
+			single := req
+			single.Sources = []string{source}
+			single.Source = source
+			var sr *PaperSearchResult
+			var err error
+			if source == "arxiv" {
+				// arXiv is serialized by its limiter anyway; its search returns a
+				// single-source result with its own diagnostics.
+				sr, err = c.searchArxiv(ctx, single)
+			} else if source == "crossref" {
+				sr, err = c.searchCrossref(ctx, single, contactEmail)
+			} else {
+				sr, err = c.searchOpenAlex(ctx, single, c.openalexAPIKey)
+			}
+			results[i] = result{idx: i, sr: sr, err: err}
+		}(i, source)
+	}
+	wg.Wait()
+
+	merged := &PaperSearchResult{
+		Source: strings.Join(req.Sources, ","), Query: req.Query,
+		Offset: req.Offset, YearFrom: req.YearFrom, YearTo: req.YearTo,
+		Sort: req.Sort, RetrievedAt: time.Now().UTC(),
+	}
+	perSource := make([][]Paper, len(req.Sources))
+	var failures []string
+	okCount := 0
+	for i, r := range results {
+		source := req.Sources[i]
+		if r.err != nil {
+			merged.Sources = append(merged.Sources, PaperSourceStatus{Source: source, Error: r.err.Error()})
+			failures = append(failures, fmt.Sprintf("%s: %v", source, r.err))
+			continue
+		}
+		okCount++
+		merged.Sources = append(merged.Sources, PaperSourceStatus{
+			Source: source, OK: true, Candidates: r.sr.Candidates, Papers: len(r.sr.Papers),
+		})
+		for j := range r.sr.Papers {
+			r.sr.Papers[j].Source = source
+		}
+		perSource[i] = r.sr.Papers
+		// Merge diagnostics: the first successful source supplies QuerySent /
+		// Match / Fallback so the header shows what was actually asked.
+		if merged.QuerySent == "" {
+			merged.QuerySent = r.sr.QuerySent
+			merged.Match = r.sr.Match
+			merged.Fallback = r.sr.Fallback
+			merged.Attempted = r.sr.Attempted
+		}
+		merged.Candidates += r.sr.Candidates
+	}
+	if okCount == 0 {
+		return nil, fmt.Errorf("papersearch: all sources failed: %s", strings.Join(failures, "; "))
+	}
+	// Round-robin one record from each source in the order they were named so
+	// no single source monopolizes the head of the merged list.
+	for n := 0; ; n++ {
+		added := false
+		for i := range perSource {
+			if n < len(perSource[i]) {
+				merged.Papers = append(merged.Papers, perSource[i][n])
+				added = true
+			}
+		}
+		if !added {
+			break
+		}
+	}
+	if len(merged.Papers) > req.Limit*len(req.Sources) {
+		merged.Papers = merged.Papers[:req.Limit*len(req.Sources)]
+	}
+	// A merged ranking has no single provider relevance order; ranks in the
+	// interleaved list are presentation only, so clear provider-specific scores.
+	for i := range merged.Papers {
+		merged.Papers[i].Score = 0
+	}
+	return merged, nil
 }
 
 // searchArxiv runs the strict all-of query first and, when it matches nothing,

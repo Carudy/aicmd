@@ -513,7 +513,10 @@ func runWebsearch(ctx context.Context, cfg *config.UserConfig, rt *Runtime, reas
 // Paper metadata stays in complete records rather than using command-style
 // head/tail truncation, which can separate an abstract from its identifier.
 func runPapersearch(ctx context.Context, cfg *config.UserConfig, rt *Runtime, reason string, payload json.RawMessage) (string, error) {
-	return runPapersearchWith(ctx, cfg, rt, reason, payload, tool.PaperSearch)
+	key := cfg.OpenAlexAPIKey
+	return runPapersearchWith(ctx, cfg, rt, reason, payload, func(ctx context.Context, req tool.PaperSearchRequest, email string) (*tool.PaperSearchResult, error) {
+		return tool.PaperSearchWithKey(ctx, req, email, key)
+	})
 }
 
 func runPapersearchWith(ctx context.Context, cfg *config.UserConfig, rt *Runtime, reason string, payload json.RawMessage,
@@ -546,6 +549,17 @@ func runPapersearchWith(ctx context.Context, cfg *config.UserConfig, rt *Runtime
 	message := fmt.Sprintf("%d papers from %s", len(sr.Papers), sr.Source)
 	if sr.Candidates > len(sr.Papers) {
 		message = fmt.Sprintf("%d of %d papers from %s", len(sr.Papers), sr.Candidates, sr.Source)
+	}
+	if len(sr.Sources) > 0 {
+		var parts []string
+		for _, s := range sr.Sources {
+			if s.OK {
+				parts = append(parts, fmt.Sprintf("%s %d", s.Source, s.Papers))
+			} else {
+				parts = append(parts, s.Source+" failed")
+			}
+		}
+		message = fmt.Sprintf("%d papers (%s)", len(sr.Papers), strings.Join(parts, ", "))
 	}
 	rt.Observer.ToolResult(core.ToolResult{
 		OK: true, Message: message,

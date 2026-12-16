@@ -47,6 +47,7 @@ var configKeys = map[string]configKey{
 	"brave_api_key":                  {section: "tool", key: "brave_api_key", kind: "string", secret: true},
 	"tavily_api_key":                 {section: "tool", key: "tavily_api_key", kind: "string", secret: true},
 	"searxng_url":                    {section: "tool", key: "searxng_url", kind: "url"},
+	"openalex_api_key":               {section: "tool", key: "openalex_api_key", kind: "string", secret: true},
 	"papersearch_source":             {section: "tool", key: "papersearch_source", kind: "paper_source"},
 	"papersearch_email":              {section: "tool", key: "papersearch_email", kind: "string"},
 	"remote_shell":                   {section: "tool", key: "remote_shell", kind: "string"},
@@ -388,6 +389,11 @@ func configValue(cfg *config.UserConfig, name string, reveal bool) string {
 		return config.SecretHint(cfg.TavilyAPIKey)
 	case "searxng_url":
 		return cfg.SearxngURL
+	case "openalex_api_key":
+		if reveal {
+			return cfg.OpenAlexAPIKey
+		}
+		return config.SecretHint(cfg.OpenAlexAPIKey)
 	case "papersearch_source":
 		return cfg.PaperSearchSource
 	case "papersearch_email":
@@ -444,11 +450,29 @@ func formatConfigValue(kind, raw string) (string, error) {
 		}
 		return "", fmt.Errorf("unknown role %q; available: %s", raw, strings.Join(prompts.RoleNames(), ", "))
 	case "paper_source":
-		raw = strings.ToLower(strings.TrimSpace(raw))
-		if raw != "arxiv" && raw != "crossref" {
-			return "", fmt.Errorf("expected arxiv or crossref, got %q", raw)
+		// A source or comma-separated list: openalex, arxiv, crossref. Several
+		// are searched in parallel; "auto" resets to the default list.
+		if strings.TrimSpace(raw) == "" || strings.EqualFold(strings.TrimSpace(raw), "auto") {
+			return `""`, nil
 		}
-		return strconv.Quote(raw), nil
+		parts := strings.Split(raw, ",")
+		out := make([]string, 0, len(parts))
+		seen := map[string]bool{}
+		for _, p := range parts {
+			p = strings.ToLower(strings.TrimSpace(p))
+			if p == "" || seen[p] {
+				continue
+			}
+			if p != "openalex" && p != "arxiv" && p != "crossref" {
+				return "", fmt.Errorf("expected openalex, arxiv or crossref (comma-separated), got %q", p)
+			}
+			seen[p] = true
+			out = append(out, p)
+		}
+		if len(out) == 0 {
+			return `""`, nil
+		}
+		return strconv.Quote(strings.Join(out, ",")), nil
 	case "search_providers":
 		// A comma-separated priority list, e.g. "tavily,brave"; "auto" or an
 		// empty value clears it to the default (brave, then tavily).
