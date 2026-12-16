@@ -1277,8 +1277,25 @@ async function verifyRole() {
   assert.equal(p.run('roleCall[1].role'), 'coder');
   assert.equal(p.run('roleCall[1].name'), 'one');
   assert.equal(p.run('roleDirty'), false, 'applying the role clears the draft flag');
-  assert.equal(p.run("selected='one'; controls(); $('rename-session').hidden"), false, 'rename is offered for a selected session');
-  assert.equal(p.run("selected=''; controls(); $('rename-session').hidden"), true, 'rename is hidden without a session');
+  // Rename is a settings-card Name row now: seeded from the open session, and
+  // enabled only for an idle session with a different non-empty name typed.
+  p.run("selected='one'; nameDirty=false; controls();");
+  assert.equal(p.get('session-rename').value, 'one', 'the Name row is seeded from the open session');
+  assert.equal(p.get('session-rename').disabled, false, 'an idle session name can be edited');
+  assert.equal(p.get('rename-session').disabled, true, 'Rename is disabled until the name changes');
+  // The wiring file binds oninput after the harness stops, so set the draft flag
+  // the same way that handler does and drive controls().
+  p.run("$('session-rename').value='two'; nameDirty=true; controls();");
+  assert.equal(p.get('rename-session').disabled, false, 'a changed name enables Rename');
+  p.run("sessionBusy=true; controls();");
+  assert.equal(p.get('session-rename').disabled, true, 'a busy session cannot be renamed');
+  assert.equal(p.get('rename-session').disabled, true);
+  p.run("sessionBusy=false; selected=''; controls();");
+  assert.equal(p.get('session-rename').disabled, true, 'no session leaves the Name row disabled');
+  p.run("selected='one'; $('session-rename').value='two'; nameDirty=true; api=async(path,body)=>{globalThis.renameCall=[path,body];return {name:'two'};}; sessions=async()=>[]; select=async()=>{};");
+  await p.run("renameSession({preventDefault(){}})");
+  assert.equal(p.run('renameCall[0]'), 'rename');
+  assert.equal(p.run('renameCall[1].new_name'), 'two', 'the form submits the typed name to /api/rename');
 }
 // The sidebar lists each session with a delete affordance, guarded by a prompt.
 async function verifySessionList() {

@@ -283,13 +283,15 @@ async function applyRole(e) {
     await refreshHistory();
   } catch (err) { error(err); }
 }
-async function renameSession() {
+async function renameSession(e) {
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
   if (!selected || sessionBusy) return;
   const name = selected;
-  const next = (prompt('Rename session to', name) || '').trim();
+  const next = ($('session-rename').value || '').trim();
   if (!next || next === name) return;
   try {
     const meta = await api('rename', {name, new_name: next});
+    nameDirty = false;
     await sessions(true);
     // A rename refines the page the reader is on, so it replaces that history
     // entry instead of adding one pointing at the old name.

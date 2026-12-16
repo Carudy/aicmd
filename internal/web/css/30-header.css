@@ -177,6 +177,7 @@
     }
 }
 
+#session-name-form,
 #role-form,
 #model-form,
 #working-dir-form,
@@ -191,6 +192,7 @@
     min-width: 0;
 }
 
+#session-name-form label,
 #role-form label,
 #model-form label,
 #working-dir-form label,
@@ -202,6 +204,7 @@
 /* Every control in the card is one size, so the four rows line up: the model
    field is a wrapper for the suggestion list, and the padding belongs on the
    input inside it, or that one control comes out taller than its neighbours. */
+#session-name-form input,
 #role-form select,
 #model-form input,
 #working-dir-form input,
@@ -220,6 +223,7 @@
     padding: 0;
 }
 
+#session-name-form button,
 #role-form button,
 #model-form button,
 #working-dir-form button,
@@ -271,20 +275,6 @@
 
 .model-option:hover {
     background: var(--soft);
-}
-
-#rename-session {
-    flex-shrink: 0;
-    padding: 2px 8px;
-    font-size: 11px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    background: var(--soft);
-    color: var(--muted);
-}
-
-#rename-session:disabled {
-    opacity: 0.5;
 }
 
 /* Row two: what is happening, then what it cost. The state takes the slack and

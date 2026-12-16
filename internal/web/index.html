@@ -106,8 +106,7 @@
                         >
                             <span class="action-icon" aria-hidden="true">☰</span></button
                         ><span id="session-label" class="field-label" hidden>Session:</span>
-                        <h2 id="title">Select or create a session</h2>
-                        <button id="rename-session" type="button" title="Rename this session" hidden>✎ Rename</button
+                        <h2 id="title">Select or create a session</h2
                         ><button
                             id="toggle-config"
                             type="button"
@@ -156,6 +155,15 @@
                         </header>
                         <p class="settings-note">These shape the next send; they apply when you press Apply, not while PAI is working.</p>
                         <div id="config-body">
+                            <!-- The session's name is a session setting like the rest: it
+                                 is edited and applied here, not as standing chrome. -->
+                            <div class="config-row">
+                                <form id="session-name-form" aria-label="Session name">
+                                    <label for="session-rename">Name</label>
+                                    <input id="session-rename" placeholder="Session name" autocomplete="off" disabled />
+                                    <button id="rename-session" type="submit" disabled>Rename</button>
+                                </form>
+                            </div>
                             <div class="config-row">
                                 <form id="role-form" aria-label="Session role">
                                     <label for="session-role-select">Role</label>

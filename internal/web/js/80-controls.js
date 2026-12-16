@@ -36,8 +36,12 @@ function controls() {
   trustAllControls();
   reasoningControls();
   compactAfterControls();
-  $('rename-session').hidden = !ready;
-  $('rename-session').disabled = !ready || sessionBusy;
+  // The settings card's Name row: seeded from the open session, applied only
+  // when a different non-empty name was typed and no run is in flight.
+  const nameInput = $('session-rename');
+  if (!nameDirty && nameInput.value !== selected) nameInput.value = selected || '';
+  nameInput.disabled = !ready || sessionBusy;
+  $('rename-session').disabled = !ready || sessionBusy || !nameInput.value.trim() || nameInput.value.trim() === selected;
   // Compressing spends a model call and rewrites what is sent, so it needs an idle
   // worker — the same reason the inspector disables its surgery controls while a
   // run is in flight. Whether there is anything to compress is *not* a disabled

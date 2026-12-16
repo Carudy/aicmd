@@ -1020,9 +1020,10 @@ reached"* (HTTP 429): finish one, or raise `max_active_sessions`.
   and pending approvals. A dropped event stream reconnects by itself (backing off
   to 30 s) and reloads the transcript; a control whose request fails re-reads the
   server's state rather than resending, so an instruction is never duplicated.
-- The 🔩 button opens the **Session settings** card: **Role**, **Working dir**,
-  **Reasoning**, **Model** (each with **Apply**), plus **Add schedule** /
-  **Remove schedule** for promoting a chat session to a resident one and back.
+- The 🔩 button opens the **Session settings** card: **Name** (with **Rename**),
+  **Role**, **Working dir**, **Reasoning**, **Model** (each with **Apply**), plus
+  **Add schedule** / **Remove schedule** for promoting a chat session to a
+  resident one and back.
   Settings changes require an *idle* session (no running work, queued
   instructions, or pending approvals), are saved to the session, and take effect
   on the next send. Changing the directory preserves conversation history but
@@ -1031,8 +1032,8 @@ reached"* (HTTP 429): finish one, or raise `max_active_sessions`.
   include the configured default, `preset_models`, and models saved in sessions;
   you can also type `provider:model` for a configured provider. Switching
   preserves history and does not change the global default. **Rename** is also
-  idle-only; the light/dark theme switch is remembered locally and works at any
-  time.
+  idle-only and lives in this card with the other session settings; the
+  light/dark theme switch is remembered locally and works at any time.
 - Every user instruction carries a **✍️** button that edits it in place: **Send**
   rewinds the session to just before that instruction, drops the turns after it,
   and sends the edited text; **Send + backup** first copies the dropped turns into

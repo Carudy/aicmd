@@ -77,6 +77,7 @@ let trustAllApplying = false;
 let commandTrustApplying = false;
 let toastHost = null;
 let savedRole = '', roleDirty = false;
+let nameDirty = false;
 let savedCwd = '', cwdDirty = false, cwdApplying = false;
 const THEME_KEY = 'pai.theme';
 

@@ -11,7 +11,8 @@ $('reasoning-select').onchange = () => { reasoningDirty = true; reasoningControl
 $('role-form').onsubmit = applyRole;
 $('working-dir-form').onsubmit = applyWorkingDir;
 $('session-working-dir').oninput = () => { cwdDirty = true; workingDirControls(); };
-$('rename-session').onclick = renameSession;
+$('session-name-form').onsubmit = renameSession;
+$('session-rename').oninput = () => { nameDirty = true; controls(); };
 $('session-model').oninput = () => { modelDirty = true; renderModelOptions($('session-model').value, true); modelControls(); };
 $('session-model').onfocus = () => renderModelOptions($('session-model').value, true);
 $('session-model').onblur = () => setTimeout(closeModelOptions, 120);
@@ -116,6 +117,7 @@ applySidebarTab(storedSidebarTab());
 applyServiceExpanded(storedServiceExpanded());
 applyActivityPane(storedActivityPane());
 initPendingDrag();
+initReplyNavDrag();
 updateJumpButtons();
 // One list holds both kinds, so there is no initial mode to read from the URL; a
 // /dashboard/service bookmark still routes here.

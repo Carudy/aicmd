@@ -15,6 +15,7 @@ function clearPending() {
 function freezeAt(el, left, top) {
   el.style.transform = 'none';
   el.style.bottom = '';
+  el.style.right = '';
   el.style.left = left + 'px';
   el.style.top = top + 'px';
 }
@@ -33,7 +34,14 @@ function initDraggable(el, handle, key) {
   const clamp = (value, max) => Math.min(Math.max(0, Math.min(max, value)), Math.max(0, value));
   el.addEventListener('pointerdown', event => {
     if (event.button !== 0 || !event.target) return;
-    if (handle && typeof event.target.matches === 'function' && !event.target.matches(handle)) return;
+    // A handle matches itself or a descendant, but a control inside it (the
+    // reply panel's collapse toggle) keeps its own click instead of starting a
+    // drag.
+    if (handle && typeof event.target.matches === 'function') {
+      const onHandle = event.target.matches(handle) || (typeof event.target.closest === 'function' && !!event.target.closest(handle));
+      const onControl = typeof event.target.closest === 'function' && !!event.target.closest('button, input, textarea, select, a');
+      if (!onHandle || onControl) return;
+    }
     const frame = el.parentElement && el.parentElement.getBoundingClientRect();
     if (!frame) return;
     const card = el.getBoundingClientRect();
@@ -60,6 +68,12 @@ function initDraggable(el, handle, key) {
   el.addEventListener('pointercancel', end);
 }
 function initPendingDrag() { initDraggable($('pending'), '#pending-title'); }
+// The recent-replies panel floats over the conversation and is dragged by its
+// head; the position is remembered per browser like the confirmation card's.
+function initReplyNavDrag() {
+  initDraggable($('reply-nav'), '.reply-nav-head', 'pai.reply-nav.position');
+  restorePosition($('reply-nav'), 'pai.reply-nav.position');
+}
 // Reasoning is a sub-widget of the context panel, not a floating box: showing it
 // reveals the widget and opens the streaming block while the model is thinking.
 function showReasoning() {

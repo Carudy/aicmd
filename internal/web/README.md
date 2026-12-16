@@ -111,10 +111,11 @@ spaces around the colon normalized; suggestions are not an allowlist.
 
 The header is **two rows and never grows**, because the conversation below is what
 the page is for. Row one is the session line: the drawer button, `Session: <name>`,
-Rename, a 🔩 **settings** button, the context/logs drawer, and the theme switch.
+a 🔩 **settings** button, the context/logs drawer, and the theme switch.
 Row two is the state line with the spend line pushed to the right edge. Nothing
-that shapes a send takes a standing row: Role, Model, Reasoning effort, and Working
-dir live in a `<dialog id="config-panel">` card that opens from the 🔩 button. The
+that shapes a send takes a standing row: Role, Model, Reasoning effort, Working
+dir, and the session's own Name live in a `<dialog id="config-panel">` card that
+opens from the 🔩 button. The
 platform supplies focus trapping, Escape, and the backdrop; the controller
 (`applyConfigOpen`/`configOpen` in `js/50-theme.js`) owns the open state and the
 button's `aria-expanded`, and the dialog's own `onclose` keeps them honest however

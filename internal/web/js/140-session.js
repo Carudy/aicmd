@@ -7,6 +7,7 @@ async function select(name, cwd, replaceURL = false) {
   clearReasoning(); clearReasoningLog(); contextEstimate = null; usageSnapshot({}); liveModel = ''; modelDirty = false; roleDirty = false; cwdDirty = false; reasoningDirty = false; modelBlocked = true; sessionMetadata();
     $('title').textContent = name; $('title').title = name;
   durable = []; liveSteps = []; currentStep = null; thinking = ''; historyTotal = 0; replyNavCards = [];
+  nameDirty = false; $('session-rename').value = name;
   liveCard = null; liveType = ''; liveText = '';
   serviceView = null; serviceError = ''; focusTrace = ''; paintService();
   closeServiceEdit();
@@ -241,6 +242,7 @@ function clearWorkspace() {
   disconnect(); generation++; selected = ''; selectedMode = '';
   setSessionURL('', true);
   durable = []; liveSteps = []; currentStep = null; thinking = ''; replyNavCards = [];
+  nameDirty = false; $('session-rename').value = '';
   liveCard = null; liveType = ''; liveText = ''; historyOffset = 0; historyTotal = 0; followTail = true;
   sessionBusy = false; liveModel = ''; modelDirty = false; roleDirty = false; cwdDirty = false; reasoningDirty = false; modelBlocked = false;
   $('trust-all').checked = false;
