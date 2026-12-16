@@ -175,6 +175,15 @@ function replyNavLabel(item) {
   if (item.action === 'tool' && item.toolname) return item.toolname;
   return item.action || 'reply';
 }
+// The panel can be hidden altogether from its own head; a matching header
+// button (left of the settings gear) brings it back, and the choice is
+// remembered locally so a reader who does not need the index keeps it gone.
+const REPLY_NAV_HIDDEN_KEY = 'pai.replyNavHidden';
+function setReplyNavHidden(hidden) {
+  replyNavHidden = hidden;
+  try { localStorage.setItem(REPLY_NAV_HIDDEN_KEY, hidden ? '1' : '0'); } catch (_) {}
+  paintReplyNav();
+}
 function paintReplyNav() {
   const nav = $('reply-nav');
   if (!nav) return;
@@ -184,15 +193,25 @@ function paintReplyNav() {
     items.push({card, reason: card.dataset.reply, action: card.dataset.action, toolname: card.dataset.tool});
   }
   replyNavCards = items.slice(-replyNavLimit);
+  const show = $('toggle-reply-nav');
+  if (show) {
+    show.hidden = !(replyNavHidden && !!selected && !groupName);
+    show.setAttribute('aria-expanded', String(!replyNavHidden));
+  }
   nav.replaceChildren();
-  if (!selected || groupName || !replyNavCards.length) { nav.hidden = true; return; }
+  if (replyNavHidden || !selected || groupName || !replyNavCards.length) { nav.hidden = true; return; }
   nav.hidden = false;
   const head = text('div', '', 'reply-nav-head');
   const toggle = text('button', replyNavCollapsed ? '▸' : '▾', 'reply-nav-toggle');
   toggle.type = 'button';
   toggle.title = replyNavCollapsed ? 'Show recent replies' : 'Collapse recent replies';
   toggle.onclick = () => { replyNavCollapsed = !replyNavCollapsed; paintReplyNav(); };
-  head.append(toggle, text('span', 'Replies', 'reply-nav-title'));
+  const hide = text('button', '–', 'reply-nav-toggle reply-nav-hide');
+  hide.type = 'button';
+  hide.title = 'Hide the recent-replies index';
+  hide.setAttribute('aria-label', 'Hide recent replies');
+  hide.onclick = () => setReplyNavHidden(true);
+  head.append(toggle, text('span', 'Replies', 'reply-nav-title'), hide);
   nav.append(head);
   if (replyNavCollapsed) return;
   for (const item of replyNavCards) {

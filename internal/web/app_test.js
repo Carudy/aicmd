@@ -1850,6 +1850,21 @@ async function verifyRetryAndNav() {
   assert.equal(newest.length, 20, 'the index keeps the newest 20 replies');
   assert.equal(newest[0].textContent, 'reply 5', 'the oldest kept is fifth');
   assert.equal(newest[19].textContent, 'reply 24', 'the newest is last');
+  // The head's minimize button hides the index; the header button left of the
+  // settings gear appears and brings it back.
+  p.run('replyNavCollapsed = false; paintReplyNav();');
+  const hide = descendants(nav).find(n => n.tag === 'button' && /reply-nav-hide/.test(n.className));
+  assert.ok(hide, 'the head carries a hide button');
+  hide.onclick();
+  assert.equal(p.run('replyNavHidden'), true, 'hide sets the hidden state');
+  assert.equal(nav.hidden, true, 'a hidden index draws nothing');
+  assert.equal(p.get('toggle-reply-nav').hidden, false, 'the header offers a button to bring it back');
+  // The header button's click is wired by 180-wiring.js (not loaded by the
+  // harness), and its handler is exactly setReplyNavHidden(false).
+  p.run('setReplyNavHidden(false)');
+  assert.equal(p.run('replyNavHidden'), false, 'the header button restores the index');
+  assert.equal(nav.hidden, false, 'the index is visible again');
+  assert.equal(p.get('toggle-reply-nav').hidden, true, 'the restore button hides again');
   // A group view has no conversation, so the index hides.
   p.run('groupName = "g"; paintReplyNav();');
   assert.equal(nav.hidden, true, 'the index is hidden over a group');

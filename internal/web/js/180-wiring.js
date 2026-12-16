@@ -120,6 +120,8 @@ applyServiceExpanded(storedServiceExpanded());
 applyActivityPane(storedActivityPane());
 initPendingDrag();
 initReplyNavDrag();
+$('toggle-reply-nav').onclick = () => setReplyNavHidden(false);
+replyNavHidden = storedChoice(REPLY_NAV_HIDDEN_KEY) === true;
 updateJumpButtons();
 // One list holds both kinds, so there is no initial mode to read from the URL; a
 // /dashboard/service bookmark still routes here.

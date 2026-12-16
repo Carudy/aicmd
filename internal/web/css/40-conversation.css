@@ -415,6 +415,10 @@
     cursor: pointer;
 }
 
+.reply-nav-hide {
+    margin-left: auto;
+}
+
 .reply-nav-item {
     display: block;
     /* The list is a flex column inside a max-height box: without this, a list
