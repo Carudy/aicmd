@@ -167,3 +167,58 @@ func TestSearchAllFailAndCanceled(t *testing.T) {
 		t.Fatalf("canceled context should stop after the first provider: %v", err)
 	}
 }
+
+// SearXNG needs no key: a configured URL is what makes it available. It is
+// skipped in a priority list when unset, erroring only when it is the single
+// entry. Its results are deduplicated by URL and sliced to max_results, and a
+// non-JSON answer names the settings.yml fix instead of decoding as an error.
+func TestSearxngProvider(t *testing.T) {
+	t.Setenv("BRAVE_SEARCH_KEY", "")
+	t.Setenv("BRAVE_API_KEY", "")
+	t.Setenv("TAVILY_API_KEY", "")
+	if _, err := (SearchKeys{Order: []string{"searxng"}}).providers(); err == nil || !strings.Contains(err.Error(), "searxng_url") {
+		t.Fatalf("searxng without url: %v", err)
+	}
+	if _, err := (SearchKeys{Order: []string{"brave", "searxng"}, Brave: "b"}).providers(); err != nil {
+		t.Fatalf("searxng skipped when unset in a list: %v", err)
+	}
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/search" || r.URL.Query().Get("q") != "go" || r.URL.Query().Get("format") != "json" {
+			t.Errorf("searxng request = %s", r.URL.String())
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"query":"go","results":[
+			{"title":"A","url":"https://a","content":"one","score":1.0,"engine":"google cse","publishedDate":"2026-01-02"},
+			{"title":"A dup","url":"https://a","content":"dup","engine":"bing"},
+			{"title":"B","url":"https://b","content":"","engine":"bing"}
+		],"unresponsive_engines":[["duckduckgo","access denied"]]}`))
+	}))
+	defer server.Close()
+	withSearchEndpoint(t, server)
+
+	sr, err := Search(context.Background(), SearchRequest{Query: "go", MaxResults: 5, Depth: "basic"}, SearchKeys{Order: []string{"searxng"}, Searxng: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sr.Provider != "searxng" || len(sr.Results) != 2 {
+		t.Fatalf("searxng result: provider=%q results=%+v", sr.Provider, sr.Results)
+	}
+	if !strings.Contains(sr.Results[0].Content, "(google cse)") || sr.Results[0].Age != "2026-01-02" {
+		t.Errorf("first result = %+v", sr.Results[0])
+	}
+
+	// A misconfigured instance (format=json disabled) answers HTML: the error
+	// must say what to fix, and the next provider in the list is tried.
+	html := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(http.StatusForbidden)
+		w.Write([]byte("<html>403</html>"))
+	}))
+	defer html.Close()
+	withSearchEndpoint(t, html)
+	_, err = Search(context.Background(), SearchRequest{Query: "go", Depth: "basic"}, SearchKeys{Order: []string{"searxng", "brave"}, Searxng: html.URL, Brave: "b"})
+	if err == nil || !strings.Contains(err.Error(), "search.formats") || !strings.Contains(err.Error(), "brave") {
+		t.Fatalf("html 403 should name the settings fix and try brave: %v", err)
+	}
+}

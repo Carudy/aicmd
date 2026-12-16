@@ -483,9 +483,10 @@ func runWebsearch(ctx context.Context, cfg *config.UserConfig, rt *Runtime, reas
 	})
 
 	sr, err := tool.Search(ctx, req, tool.SearchKeys{
-		Order:  cfg.SearchOrder(),
-		Brave:  cfg.BraveAPIKey,
-		Tavily: cfg.TavilyAPIKey,
+		Order:   cfg.SearchOrder(),
+		Brave:   cfg.BraveAPIKey,
+		Tavily:  cfg.TavilyAPIKey,
+		Searxng: cfg.SearxngURL,
 	})
 	if err != nil {
 		rt.Observer.ToolResult(core.ToolResult{Message: fmt.Sprintf("Web search failed: %v", err)})

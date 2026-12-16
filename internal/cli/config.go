@@ -46,6 +46,7 @@ var configKeys = map[string]configKey{
 	"net.proxy":                      {section: "net", key: "proxy", kind: "proxy"},
 	"brave_api_key":                  {section: "tool", key: "brave_api_key", kind: "string", secret: true},
 	"tavily_api_key":                 {section: "tool", key: "tavily_api_key", kind: "string", secret: true},
+	"searxng_url":                    {section: "tool", key: "searxng_url", kind: "url"},
 	"papersearch_source":             {section: "tool", key: "papersearch_source", kind: "paper_source"},
 	"papersearch_email":              {section: "tool", key: "papersearch_email", kind: "string"},
 	"remote_shell":                   {section: "tool", key: "remote_shell", kind: "string"},
@@ -385,6 +386,8 @@ func configValue(cfg *config.UserConfig, name string, reveal bool) string {
 			return cfg.TavilyAPIKey
 		}
 		return config.SecretHint(cfg.TavilyAPIKey)
+	case "searxng_url":
+		return cfg.SearxngURL
 	case "papersearch_source":
 		return cfg.PaperSearchSource
 	case "papersearch_email":
@@ -460,8 +463,8 @@ func formatConfigValue(kind, raw string) (string, error) {
 			if p == "" || seen[p] {
 				continue
 			}
-			if p != "brave" && p != "tavily" {
-				return "", fmt.Errorf("expected a comma-separated list of brave and tavily, got %q", p)
+			if p != "brave" && p != "tavily" && p != "searxng" {
+				return "", fmt.Errorf("expected a comma-separated list of brave, tavily and searxng, got %q", p)
 			}
 			seen[p] = true
 			out = append(out, p)

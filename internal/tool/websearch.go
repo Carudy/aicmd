@@ -1,6 +1,6 @@
 package tool
 
-// Web search with pluggable providers (Brave, Tavily). The model calls one tool;
+// Web search with pluggable providers (Brave, Tavily, SearXNG). The model calls one tool;
 // which provider answers is a configuration and availability question. Brave is
 // preferred because it has its own index and a free tier; Tavily is tried next
 // when Brave is missing, refuses a key, or runs out of quota. A failed provider
@@ -102,13 +102,15 @@ type SearchResult struct {
 }
 
 // SearchKeys says which providers are configured and in what order to try them.
-// Order is a priority list; empty means the default (brave, then tavily).
-// Providers without a key in the list are skipped, except an explicitly single
-// one, which errors so a typo in the configuration is visible.
+// Order is a priority list; empty means the default (brave, then tavily, then
+// searxng). Providers without a key (or URL, for searxng) in the list are
+// skipped, except an explicitly single one, which errors so a typo in the
+// configuration is visible.
 type SearchKeys struct {
-	Order  []string
-	Brave  string
-	Tavily string
+	Order   []string
+	Brave   string
+	Tavily  string
+	Searxng string
 }
 
 // providers builds the ordered searcher list. The named keyless case is an
@@ -124,9 +126,10 @@ func (k SearchKeys) providers() ([]searcher, error) {
 	if tavily == "" {
 		tavily = os.Getenv("TAVILY_API_KEY")
 	}
+	searxng := strings.TrimSpace(k.Searxng)
 	order := k.Order
 	if len(order) == 0 {
-		order = []string{"brave", "tavily"}
+		order = []string{"brave", "tavily", "searxng"}
 	}
 	single := len(order) == 1
 	var out []searcher
@@ -149,12 +152,20 @@ func (k SearchKeys) providers() ([]searcher, error) {
 				continue
 			}
 			out = append(out, &tavilySearcher{key: tavily})
+		case "searxng":
+			if searxng == "" {
+				if single {
+					return nil, errors.New("searxng is selected but no URL is set: set [tool] searxng_url")
+				}
+				continue
+			}
+			out = append(out, &searxngSearcher{baseURL: searxng})
 		default:
-			return nil, fmt.Errorf("unknown search provider %q (brave or tavily)", raw)
+			return nil, fmt.Errorf("unknown search provider %q (brave, tavily or searxng)", raw)
 		}
 	}
 	if len(out) == 0 {
-		return nil, errors.New("no web search provider configured: set [tool] brave_api_key (or BRAVE_SEARCH_KEY) or [tool] tavily_api_key (or TAVILY_API_KEY)")
+		return nil, errors.New("no web search provider configured: set [tool] brave_api_key (or BRAVE_SEARCH_KEY), [tool] tavily_api_key (or TAVILY_API_KEY), or [tool] searxng_url")
 	}
 	return out, nil
 }
@@ -177,7 +188,7 @@ type searcher interface {
 // searchHTTP is the client shared by the providers; it carries the configured
 // proxy (netproxy). It is a variable so tests can point the endpoints at an
 // httptest server.
-var searchHTTP = &http.Client{Timeout: 30 * time.Second, Transport: netproxy.CloneTransport()}
+var searchHTTP = &http.Client{Timeout: 60 * time.Second, Transport: netproxy.CloneTransport()}
 
 // Search runs req against the configured providers in order and returns the
 // first answer. A provider that fails is named in Attempted; when every

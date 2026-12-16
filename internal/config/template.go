@@ -138,6 +138,10 @@ elide_keep_read_turns = 25
 # Keys; an environment variable is the fallback when the key is empty.
 # brave_api_key  = "BSA-…"   (env BRAVE_SEARCH_KEY or BRAVE_API_KEY)
 # tavily_api_key = "tvly-…"  (env TAVILY_API_KEY)
+# A self-hosted SearXNG instance needs no key: its base URL makes it available
+# (the instance must enable json in search.formats). Add searxng to the priority
+# list above to use it.
+# searxng_url    = "http://127.0.0.1:8504"
 
 # Keyless academic search: arxiv (default) or crossref.
 # papersearch_source = "arxiv"

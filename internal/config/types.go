@@ -251,10 +251,13 @@ type tomlConfig struct {
 		// SearchProviders is the ordered list of web search backends to try; first
 		// with a key that answers wins. SearchProvider is the single-value / CLI
 		// form, and also accepts a comma-separated list.
-		SearchProviders   []string `toml:"search_providers"`
-		SearchProvider    string   `toml:"search_provider"`
-		BraveAPIKey       string   `toml:"brave_api_key"`
-		TavilyAPIKey      string   `toml:"tavily_api_key"`
+		SearchProviders []string `toml:"search_providers"`
+		SearchProvider  string   `toml:"search_provider"`
+		BraveAPIKey     string   `toml:"brave_api_key"`
+		TavilyAPIKey    string   `toml:"tavily_api_key"`
+		// SearxngURL is a self-hosted SearXNG instance's base URL (no key);
+		// empty means the searxng provider is not configured.
+		SearxngURL        string   `toml:"searxng_url"`
 		PaperSearchSource string   `toml:"papersearch_source"`
 		PaperSearchEmail  string   `toml:"papersearch_email"`
 		TrustedCmds       []string `toml:"trusted_cmds"`
@@ -334,6 +337,7 @@ type UserConfig struct {
 	SearchProvider    string
 	BraveAPIKey       string
 	TavilyAPIKey      string
+	SearxngURL        string
 	PaperSearchSource string
 	// PaperSearchEmail optionally identifies Crossref requests for its polite pool.
 	PaperSearchEmail string
@@ -466,7 +470,7 @@ func cleanSearchProviders(list []string, single string) []string {
 		if p == "" || seen[p] {
 			continue
 		}
-		if p != "brave" && p != "tavily" {
+		if p != "brave" && p != "tavily" && p != "searxng" {
 			continue
 		}
 		seen[p] = true
@@ -564,6 +568,7 @@ func (cfg *UserConfig) fromTOML(raw *tomlConfig) {
 	cfg.SearchProviders = cleanSearchProviders(raw.Tool.SearchProviders, raw.Tool.SearchProvider)
 	cfg.BraveAPIKey = strings.TrimSpace(raw.Tool.BraveAPIKey)
 	cfg.TavilyAPIKey = strings.TrimSpace(raw.Tool.TavilyAPIKey)
+	cfg.SearxngURL = strings.TrimSpace(raw.Tool.SearxngURL)
 	if raw.Tool.PaperSearchSource != "" {
 		cfg.PaperSearchSource = strings.ToLower(strings.TrimSpace(raw.Tool.PaperSearchSource))
 	}
