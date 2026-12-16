@@ -166,9 +166,10 @@ verbatim rather than re-derived from the new span — the old instructions exist
 else. Trigger it on demand in-session with `/compact`.
 
 Automatic compaction also protects the recent working set **by size**: on top of
-`keep_turns`, the verbatim tail reaches at least `keep_tokens` estimated tokens (unset:
-a quarter of `summarize_after_tokens`, or of the elision trigger), extending backward by
-whole turns. Counting turns alone compacts far too early in the case that matters most —
+`keep_turns`, the verbatim tail reaches a derived floor — a quarter of
+`summarize_after_tokens` (or of the elision trigger) for smaller budgets, or a tenth
+of it with a 60000-token floor for larger ones, never more than half the budget —
+and at least `keep_tokens` when set, extending backward by whole turns. Counting turns alone compacts far too early in the case that matters most —
 `keep_turns = 4` plus one pasted 200 KB file reaches the budget with two or three
 instructions in flight, and the model is then left holding a paraphrase of the task it
 is in the middle of. `/compact` is an explicit instruction to compress now, so it keeps

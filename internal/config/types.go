@@ -180,23 +180,42 @@ func (c *UserConfig) MaxToolCallsFor() int {
 	return DefaultMaxToolCalls
 }
 
-// DefaultKeepTokensFraction is the share of the summarization budget kept verbatim:
-// a quarter of it, so a compaction at 32k tokens still holds about 8k of recent work
-// instead of folding everything down to KeepTurns turns.
-const DefaultKeepTokensFraction = 4
+// The verbatim tail is sized as a share of the session's own compaction budget
+// rather than a fixed count: a 666k budget keeps ~66k, the default 200k keeps a
+// quarter as before (50k), and a tiny 32k budget is bounded by half so compaction
+// still has something to fold. PAI knows only the budget the session declared,
+// not a model's context window, so the budget is the only ratio available.
+const (
+	DefaultKeepTokensFraction = 10
+	DefaultKeepTokensFloor    = 60000
+)
 
 // KeepTokensFor reports the estimated-token floor of the verbatim window when a
-// compaction runs. KeepTokens wins when set; otherwise a quarter of the
-// summarization budget, or half the elision limit when summarization is off, which
-// is the same proportion of the context the session is willing to carry.
+// compaction runs. A configured KeepTokens is a floor too: the larger of it and
+// the budget's share wins, so raising the budget grows the kept tail with it. The
+// result is capped at half the budget so a compaction always has a span to fold.
 func (c ContextConfig) KeepTokensFor() int {
+	budget := c.SummarizeAfterTokens
+	if budget <= 0 {
+		budget = c.ElideLimit()
+	}
+	keep := budget / DefaultKeepTokensFraction
+	floor := DefaultKeepTokensFloor
+	// A smaller budget keeps the old quarter: the 60k floor is for a session
+	// that declared a large budget, not for one that never raised it.
+	if q := budget / 4; q < floor {
+		floor = q
+	}
 	if c.KeepTokens > 0 {
-		return c.KeepTokens
+		floor = c.KeepTokens
 	}
-	if c.SummarizeAfterTokens > 0 {
-		return c.SummarizeAfterTokens / DefaultKeepTokensFraction
+	if keep < floor {
+		keep = floor
 	}
-	return c.ElideLimit() / DefaultKeepTokensFraction
+	if max := budget / 2; max > 0 && keep > max {
+		keep = max
+	}
+	return keep
 }
 
 // tomlConfig mirrors the structure of ~/.config/pai/config.toml.

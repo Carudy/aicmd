@@ -108,8 +108,10 @@ elide_keep_read_turns = 25
 # keep_turns turns are kept, and at least this many estimated tokens of history with
 # them, so a compaction triggered by one huge turn does not summarize the context the
 # current task depends on. Unset derives a quarter of summarize_after_tokens (or of
-# the elision trigger). /compact never protects more than keep_turns.
-# keep_tokens = 8000
+# the elision trigger) for smaller budgets, or a tenth of it with a 60000-token floor
+# for larger ones, never more than half the budget. A set value is a floor too: the
+# larger of it and the derived share wins. /compact never protects more than keep_turns.
+# keep_tokens = 60000
 
 # Second layer: once the last prompt exceeded this many tokens, the oldest turns
 # are replaced by a handoff note (in addition to the elision above). The note is
