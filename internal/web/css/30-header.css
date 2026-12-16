@@ -234,6 +234,13 @@
     padding: 0;
 }
 
+/* The input sits inside the wrapper, not in the form grid, so the grid item
+   stretch never reaches it: the shared rule above sets width:auto, and the input
+   falls back to its intrinsic size, visibly shorter than the other controls. */
+#model-form .model-field input {
+    width: 100%;
+}
+
 #session-name-form button,
 #role-form button,
 #model-form button,
