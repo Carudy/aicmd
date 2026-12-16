@@ -268,6 +268,31 @@
     border-left: 3px solid var(--accent);
     padding: 10px 12px;
 }
+/* Copy pill on a done answer or a service report: at the card's lower left,
+   under the prose it copies, so it never covers the text. */
+.turn-copy {
+    display: inline-block;
+    margin-top: 10px;
+    padding: 2px 8px;
+    font-size: 11px;
+    line-height: 1.5;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--panel);
+    color: var(--muted);
+    opacity: 0.6;
+    cursor: pointer;
+    transition: opacity 0.15s ease, color 0.15s ease;
+}
+
+.turn-copy:hover,
+.turn-copy:focus-visible,
+.turn:hover .turn-copy {
+    opacity: 1;
+    color: var(--accent);
+    border-color: var(--accent);
+}
+
 /* A turn's timestamp: a quiet footnote at the card's lower right. */
 .turn-time {
     display: block;

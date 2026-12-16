@@ -1050,6 +1050,11 @@ reached"* (HTTP 429): finish one, or raise `max_active_sessions`.
   **Essential** control in the inspector. An essential turn is never elided and
   the summarizer is told to keep its content in full; the mark is revocable, and
   `★↑` / `★↓` in the inspector jump between marked cards.
+- Every assistant reply (and a user instruction, which drops its answer) carries
+  a **↻ Retry** pill: it interrupts a running activation, drops that reply and
+  every later turn (into the rolling backup), and asks the model to answer again
+  from what remains. **✅ Complete** answers and **📢 PAI** reports carry a **⧉
+  Copy** pill at the card's lower left that copies the reply's Markdown source.
 
 ### Attaching from the terminal
 

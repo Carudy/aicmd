@@ -1843,6 +1843,25 @@ async function verifyRetryAndNav() {
   // A group view has no conversation, so the index hides.
   p.run('groupName = "g"; paintReplyNav();');
   assert.equal(nav.hidden, true, 'the index is hidden over a group');
+
+  // Done and report cards carry a copy pill that copies the reply text; a
+  // question does not.
+  const copy = browser();
+  copy.run('globalThis.copied = []; globalThis.navigator = {clipboard: {writeText: async value => { globalThis.copied.push(value); }}};');
+  copy.run('renderTurns(' + JSON.stringify([
+    historyTurn({Role:'assistant', Kind:'output', Content:JSON.stringify({action:'done', payload:'**Built** the thing.', reason:'done'})}),
+    historyTurn({Role:'assistant', Kind:'output', Content:JSON.stringify({action:'inform', payload:'Report body', reason:'report'})}),
+    historyTurn({Role:'assistant', Kind:'output', Content:JSON.stringify({action:'ask', payload:'Which host?', reason:'need input'})})
+  ]) + ')');
+  const cards = [...copy.get('history').children];
+  const copyOf = card => descendants(card).find(n => n.tag === 'button' && n.className === 'turn-copy');
+  assert.equal(copyOf(cards[0]).textContent, '⧉ Copy', 'a done answer carries the copy pill');
+  assert.equal(copyOf(cards[1]).textContent, '⧉ Copy', 'a report carries the copy pill');
+  assert.equal(copyOf(cards[2]), undefined, 'a question carries no copy pill');
+  await copyOf(cards[0]).onclick();
+  await copyOf(cards[1]).onclick();
+  assert.deepEqual(JSON.parse(copy.run('JSON.stringify(copied)')), ['**Built** the thing.', 'Report body'], 'copy copies the Markdown source, not rendered text');
+  assert.equal(copyOf(cards[0]).textContent, '✓ Copied', 'the pill confirms the copy');
 }
 
 Promise.all([verifyWorkingDir(), verifySendFailure(), verifySendReconcile(), verifyStreamBackoff(), verifyAPITimeout(), verifyHistory(), verifyMetadata(), verifyCreate(), verifyModels(), verifyRewind(), verifyRole(), verifySessionList(), verifyDeleteOpen(), verifyModelOptions(), verifyComposer(), verifyJumpButtons(), verifyAuthGate(), verifyContext(), verifyDiagnostics(), verifySessionURL(), verifySessionLoading(), verifyTokenEstimate(), verifyCompressNow(), verifyIdentity(), verifyServiceMode(), verifyGroupPanel(), verifyGroupList(), verifyGroupWrites(), verifyMailCard(), verifySessionStateRefresh(), verifyGroupActivityWindow(), verifyRetryAndNav()]).then(() => console.log('web UI tests passed')).catch(e => { console.error(e); process.exitCode = 1; });

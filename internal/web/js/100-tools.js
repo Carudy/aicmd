@@ -99,6 +99,45 @@ function attachToolOutput(card, content, open = false, item = null) {
   if (!obs.body) return null;
   return logDetails(host, 'Output', obs.body, open);
 }
+// Copy the reply text (the Markdown source the model wrote, not the rendered
+// DOM) to the clipboard. The async Clipboard API is used when the page has it;
+// a hidden textarea is the fallback for plain-HTTP or older browsers.
+async function copyReplyText(value) {
+  if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+    await navigator.clipboard.writeText(value);
+    return;
+  }
+  const area = document.createElement('textarea');
+  area.value = value;
+  area.setAttribute('readonly', '');
+  area.style.position = 'fixed';
+  area.style.opacity = '0';
+  document.body.append(area);
+  if (typeof area.select === 'function') area.select();
+  const ok = typeof document.execCommand === 'function' && document.execCommand('copy');
+  area.remove();
+  if (!ok) throw new Error('copy failed');
+}
+// A done answer or a report is what a reader takes out of the page: the pill
+// at the card's lower left copies its text, so the action is discoverable
+// without covering the prose.
+function copyReply(node, value) {
+  const content = typeof value === 'string' ? value : (value === undefined ? '' : JSON.stringify(value));
+  if (!content) return;
+  const button = text('button', '⧉ Copy', 'turn-copy');
+  button.type = 'button';
+  button.title = 'Copy this reply as Markdown';
+  let reset = null;
+  button.onclick = async () => {
+    try {
+      await copyReplyText(content);
+      button.textContent = '✓ Copied';
+      clearTimeout(reset);
+      reset = setTimeout(() => { button.textContent = '⧉ Copy'; reset = null; }, 1500);
+    } catch (e) { error(e); }
+  };
+  node.append(button);
+}
 // callBody renders one tool call's arguments: a read window on its path, a
 // numbered chained command, or the labelled payload. Shared by the single-call
 // card and every call of a batch, so both shapes look the same.
@@ -162,6 +201,9 @@ function response(node, data) {
   // ask is a recorded reply like any other, not a special short form.
   else if (typeof data.payload === 'string') node.append(completeProse(data.payload));
   else payload(node, data.payload);
+  // Only the outcomes a reader copies out (a done answer, a service report)
+  // carry the copy pill; tool cards and questions do not.
+  if (data.action === 'done' || data.action === 'inform') copyReply(node, data.payload);
   const extra = Object.fromEntries(Object.entries(data).filter(([key]) => !['action','toolname','reason','payload'].includes(key)));
   if (Object.keys(extra).length) rawDetails(node, extra);
 }
