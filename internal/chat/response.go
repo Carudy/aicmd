@@ -20,6 +20,17 @@ const maxFormatRetries = 3
 // the JSON itself is incomplete.
 var ErrTruncatedResponse = errors.New("no complete JSON object in AI response (unbalanced braces, likely truncated)")
 
+// ErrMissingReason is a reply that decoded but carried an empty reason. It is a
+// separate error because it is not a JSON problem, the retry can say exactly
+// what to add, and a reply that is otherwise valid is worth keeping at the last
+// attempt rather than losing the whole run over one field.
+var ErrMissingReason = errors.New(`"reason" must not be empty`)
+
+// missingReasonPlaceholder is what a kept reply shows when the model never
+// produced a reason. It is visibly not a real reason, so the omission stays
+// discoverable instead of looking like the model's own words.
+const missingReasonPlaceholder = "(the model gave no reason)"
+
 // logHead returns the first max runes of s, for a bounded debug line.
 func logHead(s string, max int) string {
 	r := []rune(s)
@@ -229,7 +240,7 @@ func (r *Response) ValidateFor(actions ActionSet) error {
 	// no explanation. Empty is rejected so the format-retry path asks for it,
 	// rather than the reader discovering the omission later.
 	if strings.TrimSpace(r.Reason) == "" {
-		return fmt.Errorf(`"reason" must not be empty; explain why you chose this action`)
+		return fmt.Errorf("%w; explain why you chose this action", ErrMissingReason)
 	}
 
 	return nil
@@ -577,56 +588,87 @@ func ParseResponseWithRetryMeta(
 			p.Logger.Debugf("[Format Error tail]: %s\n", logTail(content, 400))
 		}
 
-		if attempt < maxFormatRetries-1 {
-			if truncated {
-				// A cut-off response is large and cannot be completed by editing it. Sending
-				// it back makes the retry prompt bigger and slower, and invites the model to
-				// continue the truncated text. Replace it with a short marker instead of
-				// dropping it, so the conversation keeps alternating user/assistant turns.
-				// The stored transcript never had this turn: recording happens only after
-				// parsing succeeds.
-				if n := len(history); n > 0 && history[n-1].Role == provider.RoleAssistant {
-					if p.Logger != nil {
-						p.Logger.Debugf("[Format Retry] omitting incomplete assistant turn (%d bytes)\n", len(history[n-1].Content))
-					}
-					history[n-1].Content = "[previous response was incomplete and omitted]"
+		if attempt == maxFormatRetries-1 {
+			// The last attempt failed. A reply that is valid except for its reason is
+			// kept with a visible placeholder rather than throwing away the run: the
+			// card still says what happened and the omission stays in the transcript.
+			if resp != nil && errors.Is(err, ErrMissingReason) {
+				resp.Reason = missingReasonPlaceholder
+				p.Observer.Notice("the reply was accepted without a reason; its card shows a placeholder")
+				return resp, history, nil
+			}
+			break
+		}
+		if truncated {
+			// A cut-off response is large and cannot be completed by editing it. Sending
+			// it back makes the retry prompt bigger and slower, and invites the model to
+			// continue the truncated text. Replace it with a short marker instead of
+			// dropping it, so the conversation keeps alternating user/assistant turns.
+			// The stored transcript never had this turn: recording happens only after
+			// parsing succeeds.
+			if n := len(history); n > 0 && history[n-1].Role == provider.RoleAssistant {
+				if p.Logger != nil {
+					p.Logger.Debugf("[Format Retry] omitting incomplete assistant turn (%d bytes)\n", len(history[n-1].Content))
 				}
-				p.Observer.Notice(incompleteNotice(meta, attempt+1, content))
-			} else {
-				p.Observer.Notice(fmt.Sprintf("Response format error, retrying (%d/%d): %v", attempt+1, maxFormatRetries, err))
+				history[n-1].Content = "[previous response was incomplete and omitted]"
 			}
+			p.Observer.Notice(incompleteNotice(meta, attempt+1, content))
+		} else {
+			p.Observer.Notice(fmt.Sprintf("Response format error, retrying (%d/%d): %v", attempt+1, maxFormatRetries, err))
+		}
+		history = append(history, provider.Message{Role: provider.RoleUser, Content: formatRetryMessage(attempt, err, truncated, meta, rp.actionSet())})
 
-			correctionMsg := fmt.Sprintf(`[system] Your previous response was not valid JSON: %v
-Reply with exactly ONE complete JSON object — every { needs a matching }, no prose and no code fences.
-Do not write prose inside the braces between fields; explanations belong in the "reason" string.
-A tool action looks like:
-%s
-The other actions take a string payload: {"action":"done|ask|terminate","payload":"<string>","reason":"<short>"}`,
-				err, ToolExample())
-			if truncated {
-				correctionMsg = fmt.Sprintf(`[system] Your previous response was incomplete (%s). Do not repeat the truncated text.
-Reply with exactly ONE complete JSON object — every { needs a matching }, no prose and no code fences.
-Do not write prose inside the braces between fields; explanations belong in the "reason" string.
-Keep this response short. If a file or report is too large, split it into several smaller write/edit calls.
-A tool action looks like:
-%s`,
-					finishReasonExplanation(meta.FinishReason), ToolExample())
-			}
-			history = append(history, provider.Message{Role: provider.RoleUser, Content: correctionMsg})
-
-			retryStart := time.Now()
-			result, err := Chat(ctx, cfg, rp, p, history)
-			content, history, meta.FinishReason, meta.Usage = result.Content, result.History, result.FinishReason, result.Usage
-			if p.Logger != nil {
-				p.Logger.Debugf("[Format Retry %d] request took %s\n", attempt+1, time.Since(retryStart))
-			}
-			if err != nil {
-				return nil, history, err
-			}
-			if p.Logger != nil {
-				p.Logger.Debugf("[AI Retry Output]:\n%s\n", content)
-			}
+		retryStart := time.Now()
+		result, err := Chat(ctx, cfg, rp, p, history)
+		content, history, meta.FinishReason, meta.Usage = result.Content, result.History, result.FinishReason, result.Usage
+		if p.Logger != nil {
+			p.Logger.Debugf("[Format Retry %d] request took %s\n", attempt+1, time.Since(retryStart))
+		}
+		if err != nil {
+			return nil, history, err
+		}
+		if p.Logger != nil {
+			p.Logger.Debugf("[AI Retry Output]:\n%s\n", content)
 		}
 	}
 	return nil, history, fmt.Errorf("AI failed to produce valid JSON after %d attempts: %w", maxFormatRetries, err)
+}
+
+// formatRetryMessage is the correction fed back after a reply failed parsing or
+// validation. It names the failure precisely — an empty reason is not a JSON
+// error — shows the shape that satisfies it, and escalates on the last retry,
+// where the wording is the only lever left before the run ends with an error.
+func formatRetryMessage(attempt int, err error, truncated bool, meta ReplyMeta, actions ActionSet) string {
+	var b strings.Builder
+	if attempt >= maxFormatRetries-2 {
+		fmt.Fprintf(&b, "[system] FINAL ATTEMPT (%d/%d): one more invalid reply ends this run with an error.\n",
+			attempt+2, maxFormatRetries)
+	} else {
+		fmt.Fprintf(&b, "[system] Retry %d/%d.\n", attempt+2, maxFormatRetries)
+	}
+	switch {
+	case truncated:
+		fmt.Fprintf(&b, "Your previous response was incomplete (%s). Do not repeat the truncated text; keep this reply short — one small complete JSON object. If a file or report is too large, split it into several smaller write/edit calls.\n",
+			finishReasonExplanation(meta.FinishReason))
+	case errors.Is(err, ErrMissingReason):
+		b.WriteString("Your previous reply was valid JSON but its \"reason\" was empty. EVERY reply (tool, done, ask, terminate, inform, yield) must carry a non-empty top-level \"reason\" string saying why you chose the action.\n")
+		b.WriteString(`Example: {"action":"done","payload":"Deployed.","reason":"task complete"}` + "\n")
+	case isJSONSyntax(err):
+		fmt.Fprintf(&b, "Your previous response was not valid JSON: %v\nWrite exactly ONE balanced JSON object: no prose before, after, or between its fields, no code fences, and no raw line breaks inside strings (use \\n).\n", err)
+	default:
+		fmt.Fprintf(&b, "Your previous reply did not pass validation: %v\n", err)
+	}
+	b.WriteString("A tool action looks like:\n")
+	b.WriteString(ToolExample())
+	b.WriteString("\nThe other actions take a string payload: {\"action\":\"done\",\"payload\":\"<string>\",\"reason\":\"<why>\"}. Valid actions here: ")
+	b.WriteString(actions.orChat().Enum())
+	return b.String()
+}
+
+// isJSONSyntax reports whether err is the decoder rejecting the text itself,
+// as opposed to a decoded object failing validation.
+func isJSONSyntax(err error) bool {
+	var syntax *json.SyntaxError
+	var mismatch *json.UnmarshalTypeError
+	return errors.As(err, &syntax) || errors.As(err, &mismatch)
 }

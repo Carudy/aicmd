@@ -56,6 +56,14 @@ See the [module map](../organization.md) for the surrounding layers.
   closing the delimiters. A cut inside a string is truncation, not prose, and is
   still retried. `parseResponse` reports which repair was used so the retry loop
   can log `[Format Repair]` instead of silently masking a recurring mistake.
+  A failed reply gets a correction chosen by failure class — a JSON syntax error,
+  a decoded object that failed validation, a missing/empty `reason`, or a
+  truncated response — and the correction escalates on the last attempt (marked
+  `FINAL ATTEMPT (n/n)`), since that wording is the last lever before the run
+  ends with an error. An empty reason is not reported as invalid JSON: it is a
+  valid object needing one field. If the model still gives no reason on the last
+  attempt but the reply is otherwise valid, the reply is kept with the visible
+  placeholder `(the model gave no reason)` rather than discarding the turn.
 - `Truncate`, `CompactHistory`, `TrimHistory`, and `summarize.go` bound model context;
   shortening replay does not replace durable session history. Both compaction
   layers window by **user turn** (a user instruction plus every tool call it

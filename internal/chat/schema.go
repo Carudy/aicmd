@@ -211,7 +211,7 @@ func actionGuide(action ActionType) string {
 // "between its fields" is there because the common failure is not prose around
 // the object but a sentence written inside it after the last member.
 func OutputReminder() string {
-	return `Remember: reply with exactly one valid JSON object — no prose before, after, or between its fields, and no code fences; escape line breaks inside strings as \n.`
+	return `Remember: reply with exactly one valid JSON object — no prose before, after, or between its fields, no code fences, escape line breaks inside strings as \n, and always include a non-empty "reason" saying why you chose the action.`
 }
 
 // ToolExample is a literal tool response with a plain string payload — the common
