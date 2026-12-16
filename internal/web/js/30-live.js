@@ -166,6 +166,48 @@ function onConversationScroll() {
   // Reach the top and load a few more older turns (the initial window is small).
   if (scroller.scrollTop <= 8 && historyOffset > 0 && !refreshing) loadHistory().catch(error);
 }
+// Recent replies: the newest few model replies as a clickable index, named by
+// the reply's own reason so a long transcript can be jumped through by what each
+// card was about instead of by scroll position.
+function replyNavLabel(item) {
+  const reason = String(item.reason || '').replace(/\s+/g, ' ').trim();
+  if (reason) return reason.length > 48 ? reason.slice(0, 47) + '…' : reason;
+  if (item.action === 'tool' && item.toolname) return item.toolname;
+  return item.action || 'reply';
+}
+function paintReplyNav() {
+  const nav = $('reply-nav');
+  if (!nav) return;
+  const items = [];
+  for (const card of ($('history').children || [])) {
+    if (!card.dataset || typeof card.dataset.reply !== 'string') continue;
+    items.push({card, reason: card.dataset.reply, action: card.dataset.action, toolname: card.dataset.tool});
+  }
+  replyNavCards = items.slice(-replyNavLimit);
+  nav.replaceChildren();
+  if (!selected || groupName || !replyNavCards.length) { nav.hidden = true; return; }
+  nav.hidden = false;
+  const head = text('div', '', 'reply-nav-head');
+  const toggle = text('button', replyNavCollapsed ? '▸' : '▾', 'reply-nav-toggle');
+  toggle.type = 'button';
+  toggle.title = replyNavCollapsed ? 'Show recent replies' : 'Collapse recent replies';
+  toggle.onclick = () => { replyNavCollapsed = !replyNavCollapsed; paintReplyNav(); };
+  head.append(toggle, text('span', 'Replies', 'reply-nav-title'));
+  nav.append(head);
+  if (replyNavCollapsed) return;
+  for (const item of replyNavCards) {
+    const btn = text('button', replyNavLabel(item), 'reply-nav-item');
+    btn.type = 'button';
+    btn.title = String(item.reason || '');
+    btn.onclick = () => {
+      if (typeof item.card.scrollIntoView === 'function') item.card.scrollIntoView({block: 'start', behavior: 'smooth'});
+      followTail = false;
+      updateJumpButtons();
+    };
+    nav.append(btn);
+  }
+}
+
 function logDetails(node, title, value, open = false) {
   if (!value) return null;
   const details = text('details', '', 'tool-log'); details.open = open;

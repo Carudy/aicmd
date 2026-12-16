@@ -274,7 +274,10 @@ function syncCreateDraft() {
   if (!editor.draft) editor.draft = blankServiceDraft();
   editor.draft.goal = $('create-service-goal').value;
   editor.draft.role = selectedRole() || editor.draft.role || '';
-  editor.draft.workspace = ($('create-service-workspace').value.trim() || $('session-cwd').value.trim() || serverCwd || '');
+  // One workspace field on the create form: the shared Working DIR above the
+  // schedule section. A second input inside the schedule asked the same question
+  // twice; the manifest's workspace is this same directory.
+  editor.draft.workspace = ($('session-cwd').value.trim() || serverCwd || '');
   return editor.draft;
 }
 

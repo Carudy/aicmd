@@ -39,6 +39,10 @@ type Meta struct {
 	// which survives a serve restart.
 	Starred  bool `json:"starred,omitempty"`
 	TrustAll bool `json:"trust_all,omitempty"`
+	// CompactAfter is the session's own compaction threshold when set: 0 means
+	// never compact automatically, positive is the estimated-token trigger. Nil
+	// means no override, so the configured default applies.
+	CompactAfter *int `json:"compact_after,omitempty"`
 }
 type History struct {
 	Meta
@@ -430,6 +434,15 @@ type StarredBackend interface {
 // restart must not require a backend that cannot store it.
 type TrustAllBackend interface {
 	SetTrustAll(name string, on bool) error
+}
+
+// CompactAfterBackend is optional; persisting a session's compaction threshold
+// across a serve restart must not require a backend that cannot store it. The
+// value carried on Meta tells StartServices what to reload.
+type CompactAfterBackend interface {
+	// SetCompactAfter persists tokens as the session's own threshold; a negative
+	// value clears the override back to the configured default.
+	SetCompactAfter(name string, tokens int) error
 }
 
 // RoleSetter is optional; changing a session's role must not require a backend

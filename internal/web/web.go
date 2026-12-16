@@ -965,6 +965,31 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		respond(w, http.StatusAccepted, map[string]bool{"ok": true})
+	case "/api/retry":
+		if !method(w, r, http.MethodPost) {
+			return
+		}
+		var body struct {
+			Name   string `json:"name"`
+			Seq    int    `json:"seq"`
+			Backup *bool  `json:"backup"`
+		}
+		if !decode(w, r, &body) {
+			return
+		}
+		if strings.TrimSpace(body.Name) == "" || len(body.Name) > 256 {
+			fail(w, 400, "session name must contain 1–256 bytes")
+			return
+		}
+		if body.Seq < 0 {
+			fail(w, 400, "seq must be non-negative")
+			return
+		}
+		if err := h.manager.Retry(body.Name, body.Seq, body.Backup); err != nil {
+			managerError(w, err)
+			return
+		}
+		respond(w, http.StatusAccepted, map[string]bool{"ok": true})
 	case "/api/trust-cmd":
 		if !method(w, r, http.MethodPost) {
 			return

@@ -67,6 +67,12 @@ type Meta struct {
 	// auto-approval toggle, which survives a serve restart.
 	Starred  bool `json:"starred,omitempty"`
 	TrustAll bool `json:"trust_all,omitempty"`
+
+	// CompactAfter is the session's own compaction threshold in estimated tokens
+	// when it has one: 0 means never compact automatically, positive is the size.
+	// Nil means no override, so the configured default applies. It survives a
+	// serve restart like TrustAll.
+	CompactAfter *int `json:"compact_after,omitempty"`
 }
 
 // TokenScale converts PAI's token estimate into the provider's accounting, learned

@@ -293,6 +293,30 @@ function renderTurns(turns) {
       essential.onclick = () => setEssential(turn.Seq, !turn.essential);
       article.append(essential);
     }
+    // Retry regenerates a reply without retyping the instruction: the server
+    // drops this reply and every later turn, then asks the model again. On a
+    // user instruction the instruction itself is kept and only the answer is
+    // dropped — that is also the control for a run stuck waiting on the model.
+    const retrySeq = parsed ? historyOffset + i
+      : (turn.Role === 'user' && turn.Kind === 'input') ? historyOffset + i + 1 : null;
+    if (retrySeq !== null) {
+      const retry = text('button', '↻ Retry', 'retry-btn');
+      retry.type = 'button';
+      retry.style.right = (turn.Role === 'user' && turn.Kind === 'input') ? '132px' : '98px';
+      retry.title = parsed
+        ? 'Drop this reply and every later turn, then ask the model to answer again'
+        : 'Drop the answer to this instruction and ask the model again';
+      retry.onclick = () => retryFrom(retrySeq);
+      article.append(retry);
+    }
+    // A reply card remembers the parsed envelope on the element, so the reply
+    // index can point at cards without re-deriving them (a tool result shares the
+    // card of its call, so positions in the cards array are not turn indices).
+    if (parsed) {
+      article.dataset.reply = parsed.reason || '';
+      article.dataset.action = parsed.action || '';
+      article.dataset.tool = parsed.toolname || '';
+    }
     if (letter) {
       // The header already names the sender and the moment, so the corner clock
       // would repeat it; show it only when the turn predates the stamp line.
@@ -392,5 +416,6 @@ function paintConversation() {
     }
   }
   updateJumpButtons();
+  paintReplyNav();
   return cards;
 }

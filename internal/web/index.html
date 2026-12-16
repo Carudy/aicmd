@@ -331,6 +331,7 @@
                     </section>
                     <div id="conversation">
                         <section id="history" aria-label="Conversation">
+
                             <div class="empty">
                                 ✦
                                 <h3>Best partner, PAI!</h3>
@@ -340,6 +341,7 @@
                             </div>
                         </section>
                     </div>
+                    <aside id="reply-nav" aria-label="Recent replies" hidden></aside>
                     <button id="prev-input" type="button" title="Jump to the previous instruction" aria-label="Jump to the previous instruction" hidden>↑</button>
                     <button id="to-bottom" type="button" title="Jump to the latest message" aria-label="Jump to the latest message" hidden>↓</button>
                     <section
@@ -537,8 +539,6 @@
                         <div id="create-service-form-panel" class="service-form">
                             <label for="create-service-goal">Goal</label>
                             <textarea id="create-service-goal" rows="3" placeholder="What should this service do?"></textarea>
-                            <label for="create-service-workspace">Workspace</label>
-                            <input id="create-service-workspace" placeholder="Defaults to the working directory above" autocomplete="off" />
                             <div class="watcher-form-head">
                                 <span>Watchers</span>
                                 <button id="create-service-add-watcher" type="button">+ Add watcher</button>

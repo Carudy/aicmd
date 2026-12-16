@@ -1144,11 +1144,11 @@ Three settings belong to a session rather than to the installation:
 | Compaction threshold | Context panel (`Inspect`) | A 200k model and a 32k model need different windows |
 | Trust all | Composer switch | A debugging run, not a permanent posture |
 
-Reasoning effort and the compaction threshold are in memory: they outlive the
-worker recreated for each instruction, not the `pai serve` process. Trust all is
-persisted per session, so a serve restart keeps it (rename carries it along).
-Changing either of the first two retires the session's idle runtime, so it
-applies from the next run; a busy session answers `busy` until its current turn
+Reasoning effort is in memory: it outlives the worker recreated for each
+instruction, not the `pai serve` process. The compaction threshold and trust all
+are persisted per session, so a serve restart keeps them (rename carries them
+along). Changing a setting retires the session's idle runtime, so it applies
+from the next run; a busy session answers `busy` until its current turn
 finishes.
 
 The compaction box has three states; the greyed placeholder shows the configured

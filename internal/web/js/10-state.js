@@ -55,6 +55,10 @@ let sessionOffset = 0, historyOffset = 0, historyTotal = 0, historyRequest = 0, 
 // shift (the reasoning card appearing, a card growing) moves the bottom without the
 // reader scrolling, and measuring there would silently stop the follow mid-run.
 let followTail = true;
+// The recent-reply index beside the transcript: its items point at the cards
+// paintConversation built, and collapsing it is a display preference only.
+let replyNavCards = [], replyNavCollapsed = false;
+const replyNavLimit = 10;
 let pendingID = null, pendingSession = null;
 let defaultModel = '', savedModel = '', liveModel = '', modelDirty = false, modelBlocked = true, modelApplying = false;
 let savedReasoning = '', reasoningDirty = false, reasoningApplying = false;

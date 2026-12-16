@@ -1788,7 +1788,47 @@ async function verifyIdentity() {
   assert.equal(p.get('identity').textContent, 'dev@pai-host', 'a missing version leaves no dangling separator');
 }
 
-Promise.all([verifyWorkingDir(), verifySendFailure(), verifySendReconcile(), verifyStreamBackoff(), verifyAPITimeout(), verifyHistory(), verifyMetadata(), verifyCreate(), verifyModels(), verifyRewind(), verifyRole(), verifySessionList(), verifyDeleteOpen(), verifyModelOptions(), verifyComposer(), verifyJumpButtons(), verifyAuthGate(), verifyContext(), verifyDiagnostics(), verifySessionURL(), verifySessionLoading(), verifyTokenEstimate(), verifyCompressNow(), verifyIdentity(), verifyServiceMode(), verifyGroupPanel(), verifyGroupList(), verifyGroupWrites(), verifyMailCard(), verifySessionStateRefresh(), verifyGroupActivityWindow()]).then(() => console.log('web UI tests passed')).catch(e => { console.error(e); process.exitCode = 1; });
+// Retry-from-here: an assistant reply (or a user instruction) offers a button
+// that drops the reply and later turns and asks the model to answer again. The
+// recent-reply index lists the newest replies by reason and jumps to their card.
+async function verifyRetryAndNav() {
+  const p = browser();
+  const turns = [
+    {Role:'user', Kind:'input', Seq:1, Content:'task one'},
+    historyTurn({Role:'assistant', Kind:'output', Seq:2, Content:JSON.stringify({action:'done', payload:'ok', reason:'task complete'})}),
+  ];
+  p.run("selected='one'; historyOffset=0; sessionBusy=false; groupName=''; api=async(path,body)=>{globalThis.calls=(globalThis.calls||[]).concat([[path,body]]);return {ok:true};}; loadSnapshot=async()=>{}; refreshHistory=async()=>{}; sessions=async()=>{}; disconnect=()=>{}; connect=()=>{};");
+  p.run('renderTurns(' + JSON.stringify(turns) + '); paintReplyNav()');
+  const retryButtons = descendants(p.get('history')).filter(n => n.tag === 'button' && n.textContent === '↻ Retry');
+  assert.equal(retryButtons.length, 2, 'both the instruction and its reply offer Retry');
+  // Confirm is asked first; declining does nothing.
+  p.run('confirm = () => false');
+  retryButtons[1].onclick();
+  assert.equal(p.run('(globalThis.calls||[]).length').valueOf(), 0, 'declining the confirm sends nothing');
+  p.run('confirm = () => true');
+  await retryButtons[1].onclick();
+  const calls = JSON.parse(p.run('JSON.stringify(calls)'));
+  assert.equal(calls[0][0], 'retry', 'the reply retries through /api/retry');
+  assert.equal(calls[0][1].name, 'one');
+  assert.equal(calls[0][1].seq, 1, 'retry drops the assistant reply at its persisted index');
+
+  // The recent-reply index lists replies by their reason, newest last.
+  const nav = p.get('reply-nav');
+  assert.equal(nav.hidden, false, 'with replies the index shows');
+  const items = descendants(nav).filter(n => n.className === 'reply-nav-item');
+  assert.equal(items.length, 1, 'one reply is listed');
+  assert.equal(items[0].textContent, 'task complete', 'the item is named by the reply reason');
+  // Collapsing leaves only the header.
+  p.run('replyNavCollapsed = true; paintReplyNav();');
+  assert.equal(descendants(nav).filter(n => n.className === 'reply-nav-item').length, 0, 'collapsed hides the items');
+  p.run('replyNavCollapsed = false; paintReplyNav();');
+  assert.equal(descendants(nav).filter(n => n.className === 'reply-nav-item').length, 1, 'expanding shows them again');
+  // A group view has no conversation, so the index hides.
+  p.run('groupName = "g"; paintReplyNav();');
+  assert.equal(nav.hidden, true, 'the index is hidden over a group');
+}
+
+Promise.all([verifyWorkingDir(), verifySendFailure(), verifySendReconcile(), verifyStreamBackoff(), verifyAPITimeout(), verifyHistory(), verifyMetadata(), verifyCreate(), verifyModels(), verifyRewind(), verifyRole(), verifySessionList(), verifyDeleteOpen(), verifyModelOptions(), verifyComposer(), verifyJumpButtons(), verifyAuthGate(), verifyContext(), verifyDiagnostics(), verifySessionURL(), verifySessionLoading(), verifyTokenEstimate(), verifyCompressNow(), verifyIdentity(), verifyServiceMode(), verifyGroupPanel(), verifyGroupList(), verifyGroupWrites(), verifyMailCard(), verifySessionStateRefresh(), verifyGroupActivityWindow(), verifyRetryAndNav()]).then(() => console.log('web UI tests passed')).catch(e => { console.error(e); process.exitCode = 1; });
 
 // The sidebar has one list with a URL-backed mode filter, and a service shows the
 // durable view (state, last report, probes, manifest) above its transcript.

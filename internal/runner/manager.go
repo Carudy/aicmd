@@ -210,6 +210,67 @@ func (m *Manager) Send(name, text string) error {
 	return m.SendWithWorkspace(name, text, "")
 }
 
+// retryInterruptTimeout bounds how long Retry waits for a running activation
+// to stop after it is interrupted, before reporting the session as busy.
+const retryInterruptTimeout = 10 * time.Second
+
+// Retry drops the stored turn at index seq and every turn after it, then asks
+// the model to answer again from the history that remains. It backs the
+// card's "retry from here" control: a stalled or wrong reply is regenerated
+// without retyping the instruction. A running activation is interrupted first,
+// so a long wait can be retried directly. backup behaves like Rewind's (nil
+// means [session] rewind_backup); the dropped turns stay recoverable when it
+// is set.
+func (m *Manager) Retry(name string, seq int, backup *bool) error {
+	if seq < 0 {
+		return errors.New("seq must be non-negative")
+	}
+	if strings.TrimSpace(name) == "" {
+		return errors.New("session name is empty")
+	}
+	if _, ok := m.backend.(RewindBackend); !ok {
+		return errors.New("backend does not support rewinding")
+	}
+	service := m.isService(name)
+	if err := m.interruptForRetry(name); err != nil {
+		return err
+	}
+	if err := m.Rewind(name, seq, backup); err != nil {
+		return err
+	}
+	if service {
+		// A service resumes on a durable wake with no new instruction: the
+		// truncated history ends with the user's turn, so the model answers it
+		// again and no extra turn is recorded.
+		return m.queueServiceEvent(name, "", "retry")
+	}
+	return m.startChat(name, "", "")
+}
+
+// interruptForRetry cancels a running activation on name and waits until the
+// worker is idle (chat awaiting; service suspended or parked) or has left. An
+// idle or absent worker returns at once. Cancel is repeated while waiting
+// because a worker between steps has no cancelable step yet.
+func (m *Manager) interruptForRetry(name string) error {
+	deadline := time.Now().Add(retryInterruptTimeout)
+	for {
+		m.mu.Lock()
+		w := m.entries[name]
+		busy := w != nil && (w.state == StateBusy || w.state == StateStarting)
+		m.mu.Unlock()
+		if !busy {
+			return nil
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("%w: %s is still running; cancel it first", ErrBusy, name)
+		}
+		if err := m.Cancel(name); err != nil && !errors.Is(err, ErrNotFound) {
+			return err
+		}
+		time.Sleep(15 * time.Millisecond)
+	}
+}
+
 func (m *Manager) Create(name, cwd string) (Meta, error) {
 	return m.CreateWithRole(name, cwd, "")
 }
@@ -548,6 +609,19 @@ func (m *Manager) SendWithWorkspace(name, text, cwd string) error {
 		}
 		return m.sendServiceEvent(name, text)
 	}
+	if strings.TrimSpace(name) == "" {
+		return errors.New("session name is empty")
+	}
+	if err := validate(text); err != nil {
+		return err
+	}
+	return m.startChat(name, text, cwd)
+}
+
+// startChat queues text for a chat session (reusing or starting its worker). An
+// empty text is allowed for a resumed run whose history already ends with a
+// user turn (Retry): runChat answers it without recording an instruction.
+func (m *Manager) startChat(name, text, cwd string) error {
 	if cwd != "" {
 		if _, ok := m.backend.(WorkspaceBackend); !ok {
 			return errors.New("backend does not support working directories")
@@ -560,9 +634,6 @@ func (m *Manager) SendWithWorkspace(name, text, cwd string) error {
 	}
 	if strings.TrimSpace(name) == "" {
 		return errors.New("session name is empty")
-	}
-	if err := validate(text); err != nil {
-		return err
 	}
 	for {
 		m.mu.Lock()
@@ -847,6 +918,10 @@ func (m *Manager) Rename(name, newName string) error {
 		delete(m.trustAll, name)
 		m.trustAll[newName] = true
 	}
+	if v, ok := m.compactAfter[name]; ok {
+		delete(m.compactAfter, name)
+		m.compactAfter[newName] = v
+	}
 	// A rename needs no per-map migration: the record carries its own name, so the
 	// move is one delete and one insert and identity, spec, and stopped state all
 	// travel with it.
@@ -903,6 +978,7 @@ func (m *Manager) Delete(name string) error {
 	m.clearFailureLocked(name)
 	delete(m.entries, name)
 	delete(m.trustAll, name)
+	delete(m.compactAfter, name)
 	// A deleted session must stop being scheduled; otherwise its timer would wake
 	// a name that no longer exists. reserveIdle left m.mu held for this update.
 	if _, ok := m.residentLocked(name); ok {
@@ -1004,8 +1080,8 @@ func (m *Manager) CompactAfter(name string) (int, error) {
 // worker so the next run reads it. Zero disables automatic compaction for that
 // session; /compact still works on demand.
 //
-// The value is in memory only, like every other per-session override here: it
-// outlives the worker recreated per instruction, not the process.
+// The value outlives the worker recreated per instruction and is persisted
+// through the optional CompactAfterBackend, so a serve restart keeps it.
 func (m *Manager) SetCompactAfter(name string, tokens int) error {
 	// reserveIdle returns holding m.mu: the map writes below happen under that same
 	// lock, and finish releases it. Locking again here would deadlock.
@@ -1017,14 +1093,33 @@ func (m *Manager) SetCompactAfter(name string, tokens int) error {
 	if m.compactAfter == nil {
 		m.compactAfter = make(map[string]int)
 	}
+	prev, had := m.compactAfter[name]
 	if tokens < 0 {
 		// A negative value clears the session's own threshold, which is a
 		// different request from setting it to 0: 0 means "never compact", and
 		// clearing means "use whatever the configuration says".
 		delete(m.compactAfter, name)
+		if b, ok := m.backend.(CompactAfterBackend); ok {
+			if err := b.SetCompactAfter(name, -1); err != nil {
+				if had {
+					m.compactAfter[name] = prev
+				}
+				return err
+			}
+		}
 		return nil
 	}
 	m.compactAfter[name] = tokens
+	if b, ok := m.backend.(CompactAfterBackend); ok {
+		if err := b.SetCompactAfter(name, tokens); err != nil {
+			if had {
+				m.compactAfter[name] = prev
+			} else {
+				delete(m.compactAfter, name)
+			}
+			return err
+		}
+	}
 	return nil
 }
 

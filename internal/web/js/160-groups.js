@@ -98,6 +98,7 @@ async function openGroup(name) {
   const request = ++groupRequest;
   $('group-panel').hidden = false;
   $('conversation').hidden = true;
+  $('reply-nav').hidden = true;
   const dock = $('composer-dock');
   if (dock) dock.hidden = true;
   paintService();
@@ -131,6 +132,7 @@ function closeGroup() {
   groupRequest++;
   $('group-panel').hidden = true;
   $('conversation').hidden = false;
+  paintReplyNav();
   const dock = $('composer-dock');
   if (dock) dock.hidden = false;
   for (const row of $('groups').children) row.classList.remove('selected');

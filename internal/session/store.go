@@ -33,6 +33,9 @@ type Store interface {
 	SetStarred(name string, on bool) error
 	// SetTrustAll persists the session's auto-approval toggle across restarts.
 	SetTrustAll(name string, on bool) error
+	// SetCompactAfter persists the session's own compaction threshold in estimated
+	// tokens; a negative value clears it back to the configured default.
+	SetCompactAfter(name string, tokens int) error
 	// SetOverride stores or replaces the user's surgery on one turn, returning
 	// ErrNotFound when the session or the turn does not exist.
 	SetOverride(name string, o Override) error

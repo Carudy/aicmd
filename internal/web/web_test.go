@@ -869,6 +869,50 @@ func TestRewindAPI(t *testing.T) {
 	}
 }
 
+// RetryFromHere backs the card's retry pill: it drops the reply at seq and
+// every later turn, then answers again. It reuses Rewind plus Send, so the
+// endpoint must call both in that order.
+type retryOrderBackend struct {
+	rewindBackend
+	calls []string
+}
+
+func (b *retryOrderBackend) Rewind(name string, keep int, backup *bool) error {
+	b.calls = append(b.calls, "rewind")
+	return b.rewindBackend.Rewind(name, keep, backup)
+}
+
+func TestRetryAPI(t *testing.T) {
+	b := &retryOrderBackend{rewindBackend: rewindBackend{}}
+	m := runner.New(context.Background(), b, 1)
+	defer m.Close()
+	h := New(m, Options{})
+	if w := request(h, "POST", "/api/retry", `{"name":"one","seq":2}`, nil, "http://pai.test"); w.Code != 202 {
+		t.Fatalf("retry: %d %s", w.Code, w.Body.String())
+	}
+	if b.keep != 2 {
+		t.Fatalf("rewind keep = %d, want 2", b.keep)
+	}
+	if w := request(h, "GET", "/api/retry", "", nil, ""); w.Code != 405 {
+		t.Fatalf("method = %d", w.Code)
+	}
+	for _, tc := range []struct {
+		body   string
+		origin string
+		status int
+	}{
+		{`{"name":"one","seq":-1}`, "http://pai.test", 400},
+		{`{"name":"","seq":0}`, "http://pai.test", 400},
+		{`{"name":"one","seq":0}`, "", 403},
+		{`{"name":"ghost","seq":0}`, "http://pai.test", 404},
+		{`{"name":"one","seq":0,"extra":1}`, "http://pai.test", 400},
+	} {
+		if w := request(h, "POST", "/api/retry", tc.body, nil, tc.origin); w.Code != tc.status {
+			t.Fatalf("retry %s: %d %s", tc.body, w.Code, w.Body.String())
+		}
+	}
+}
+
 type roleBackend struct{ creationBackend }
 
 func (roleBackend) Roles() ([]string, string, error) {

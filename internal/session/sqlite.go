@@ -77,6 +77,7 @@ CREATE TABLE IF NOT EXISTS turn_overrides (
 		{"prompt_estimate", "INTEGER NOT NULL DEFAULT 0"},
 		{"starred_at", "INTEGER NOT NULL DEFAULT 0"},
 		{"trust_all", "INTEGER NOT NULL DEFAULT 0"},
+		{"compact_after", "INTEGER"},
 	} {
 		if err := s.ensureColumn("sessions", col[0], col[1]); err != nil {
 			return err
@@ -341,17 +342,18 @@ func (s *sqliteStore) HasTurnEvent(name string, eventID int64) (bool, error) {
 
 func (s *sqliteStore) Get(name string) (*Session, error) {
 	var (
-		m         Meta
-		createdAt int64
-		updatedAt int64
-		nextWake  sql.NullInt64
-		starredAt int64
-		trustAll  int
+		m            Meta
+		createdAt    int64
+		updatedAt    int64
+		nextWake     sql.NullInt64
+		starredAt    int64
+		trustAll     int
+		compactAfter sql.NullInt64
 	)
 	err := s.db.QueryRow(
-		`SELECT name, id, role, model, cwd, title, created_at, updated_at, prompt_tokens, prompt_estimate, mode, state, next_wake, starred_at, trust_all
+		`SELECT name, id, role, model, cwd, title, created_at, updated_at, prompt_tokens, prompt_estimate, mode, state, next_wake, starred_at, trust_all, compact_after
 		 FROM sessions WHERE name = ?`, name).
-		Scan(&m.Name, &m.ID, &m.Role, &m.Model, &m.Cwd, &m.Title, &createdAt, &updatedAt, &m.PromptTokens, &m.PromptEstimate, &m.Mode, &m.State, &nextWake, &starredAt, &trustAll)
+		Scan(&m.Name, &m.ID, &m.Role, &m.Model, &m.Cwd, &m.Title, &createdAt, &updatedAt, &m.PromptTokens, &m.PromptEstimate, &m.Mode, &m.State, &nextWake, &starredAt, &trustAll, &compactAfter)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("%w: %s", ErrNotFound, name)
 	}
@@ -362,6 +364,7 @@ func (s *sqliteStore) Get(name string) (*Session, error) {
 	m.NextWake = unixPtr(nextWake)
 	m.Starred = starredAt > 0
 	m.TrustAll = trustAll != 0
+	m.CompactAfter = compactAfterPtr(compactAfter)
 
 	rows, err := s.db.Query(`SELECT seq, role, kind, content, at, essential, event_id FROM turns WHERE name = ? ORDER BY seq`, name)
 	if err != nil {
@@ -437,7 +440,7 @@ func (s *sqliteStore) List() ([]Meta, error) {
 	rows, err := s.db.Query(`
 SELECT s.name, s.id, s.role, s.model, s.cwd, s.title, s.created_at, s.updated_at,
        (SELECT COUNT(1) FROM turns t WHERE t.name = s.name),
-       s.mode, s.state, s.next_wake, s.starred_at, s.trust_all
+       s.mode, s.state, s.next_wake, s.starred_at, s.trust_all, s.compact_after
 FROM sessions s ORDER BY s.starred_at DESC, s.updated_at DESC, s.name`)
 	if err != nil {
 		return nil, err
@@ -447,21 +450,23 @@ FROM sessions s ORDER BY s.starred_at DESC, s.updated_at DESC, s.name`)
 	var metas []Meta
 	for rows.Next() {
 		var (
-			m         Meta
-			createdAt int64
-			updatedAt int64
-			turns     int
-			nextWake  sql.NullInt64
-			starredAt int64
-			trustAll  int
+			m            Meta
+			createdAt    int64
+			updatedAt    int64
+			turns        int
+			nextWake     sql.NullInt64
+			starredAt    int64
+			trustAll     int
+			compactAfter sql.NullInt64
 		)
-		if err := rows.Scan(&m.Name, &m.ID, &m.Role, &m.Model, &m.Cwd, &m.Title, &createdAt, &updatedAt, &turns, &m.Mode, &m.State, &nextWake, &starredAt, &trustAll); err != nil {
+		if err := rows.Scan(&m.Name, &m.ID, &m.Role, &m.Model, &m.Cwd, &m.Title, &createdAt, &updatedAt, &turns, &m.Mode, &m.State, &nextWake, &starredAt, &trustAll, &compactAfter); err != nil {
 			return nil, err
 		}
 		m.CreatedAt, m.UpdatedAt, m.Turns = time.Unix(createdAt, 0), time.Unix(updatedAt, 0), turns
 		m.NextWake = unixPtr(nextWake)
 		m.Starred = starredAt > 0
 		m.TrustAll = trustAll != 0
+		m.CompactAfter = compactAfterPtr(compactAfter)
 		metas = append(metas, m)
 	}
 	return metas, rows.Err()
@@ -553,6 +558,40 @@ func (s *sqliteStore) SetTrustAll(name string, on bool) error {
 		return fmt.Errorf("%w: %s", ErrNotFound, name)
 	}
 	return nil
+}
+
+// SetCompactAfter persists a session's own compaction threshold. A negative
+// value clears it (NULL) so the configured default applies again; zero is a real
+// value meaning "never compact automatically". Like SetTrustAll it leaves
+// updated_at alone because the setting is not conversation activity.
+func (s *sqliteStore) SetCompactAfter(name string, tokens int) error {
+	if err := validate(name); err != nil {
+		return err
+	}
+	var res sql.Result
+	var err error
+	if tokens < 0 {
+		res, err = s.db.Exec(`UPDATE sessions SET compact_after = NULL WHERE name = ?`, name)
+	} else {
+		res, err = s.db.Exec(`UPDATE sessions SET compact_after = ? WHERE name = ?`, tokens, name)
+	}
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return fmt.Errorf("%w: %s", ErrNotFound, name)
+	}
+	return nil
+}
+
+// compactAfterPtr turns the nullable compact_after column into the Meta pointer:
+// NULL is no override, 0 and up are the session's own value.
+func compactAfterPtr(v sql.NullInt64) *int {
+	if !v.Valid {
+		return nil
+	}
+	tokens := int(v.Int64)
+	return &tokens
 }
 
 // SetUsage records the prompt size a provider reported next to the estimate made for

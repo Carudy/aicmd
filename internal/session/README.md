@@ -40,6 +40,11 @@ See the [module map](../organization.md) for the storage adapter boundary.
 - `SetTrustAll` persists the session's auto-approval toggle across a restart;
   like `SetStarred` it leaves `updated_at` alone because neither is conversation
   activity.
+- `SetCompactAfter` persists a session's own compaction threshold in the
+  nullable `compact_after` column: NULL is no override (the configured default
+  applies), `0` means never compact automatically, and a positive value is the
+  estimated-token trigger. A negative write stores NULL, clearing the override.
+  It leaves `updated_at` alone for the same reason as the two above.
 - `NewRecorder` implements `core.Recorder`; `controller.go` adapts session
   operations to the loop's storage port.
 

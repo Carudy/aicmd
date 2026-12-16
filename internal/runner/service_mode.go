@@ -60,6 +60,17 @@ func (m *Manager) StartServices() error {
 			m.trustAll[meta.Name] = true
 			m.mu.Unlock()
 		}
+		// A session's compaction threshold is persisted too, so a serve restart
+		// keeps the number the settings card showed instead of reverting to the
+		// configured default.
+		if meta.CompactAfter != nil {
+			m.mu.Lock()
+			if m.compactAfter == nil {
+				m.compactAfter = make(map[string]int)
+			}
+			m.compactAfter[meta.Name] = *meta.CompactAfter
+			m.mu.Unlock()
+		}
 		if meta.Mode != ModeService {
 			continue
 		}
@@ -298,6 +309,13 @@ func (m *Manager) sendServiceEvent(name, text string) error {
 	if err := validate(text); err != nil {
 		return err
 	}
+	return m.queueServiceEvent(name, text, "user input")
+}
+
+// queueServiceEvent appends a durable user event and wakes the service. An empty
+// text (Retry) only wakes it: nothing is recorded as a turn, so the model
+// answers the history that already ends with the user's turn.
+func (m *Manager) queueServiceEvent(name, text, reason string) error {
 	m.mu.Lock()
 	if m.closed || m.ctx.Err() != nil {
 		m.mu.Unlock()
@@ -328,11 +346,11 @@ func (m *Manager) sendServiceEvent(name, text string) error {
 		ev.ID = eid
 	}
 	if stopped {
-		if err := m.startService(name, "resumed by user input"); err != nil {
+		if err := m.startService(name, "resumed by "+reason); err != nil {
 			return fmt.Errorf("resume service: %w", err)
 		}
 	}
-	wake := core.Wake{Reason: "user input", Events: []core.Event{ev}}
+	wake := core.Wake{Reason: reason, Events: []core.Event{ev}}
 	if m.scheduler.Wake(name, wake) {
 		return nil
 	}

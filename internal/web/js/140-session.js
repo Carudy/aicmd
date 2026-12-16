@@ -6,11 +6,11 @@ async function select(name, cwd, replaceURL = false) {
   setSessionURL(name, replaceURL);
   clearReasoning(); clearReasoningLog(); contextEstimate = null; usageSnapshot({}); liveModel = ''; modelDirty = false; roleDirty = false; cwdDirty = false; reasoningDirty = false; modelBlocked = true; sessionMetadata();
     $('title').textContent = name; $('title').title = name;
-  durable = []; liveSteps = []; currentStep = null; thinking = ''; historyTotal = 0;
+  durable = []; liveSteps = []; currentStep = null; thinking = ''; historyTotal = 0; replyNavCards = [];
   liveCard = null; liveType = ''; liveText = '';
   serviceView = null; serviceError = ''; focusTrace = ''; paintService();
   closeServiceEdit();
-  $('history').replaceChildren(); clearPending(); $('live-progress').replaceChildren(); $('notes-widget').hidden = true; $('error').textContent = '';
+  $('history').replaceChildren(); $('reply-nav').hidden = true; clearPending(); $('live-progress').replaceChildren(); $('notes-widget').hidden = true; $('error').textContent = '';
   updateJumpButtons();
   $('conversation').scrollTop = 0; autoScroll = false; lastScrollTop = 0; followTail = true; controls();
   loadTrustAll();
@@ -111,6 +111,25 @@ async function rewindTo(index, backup) {
   await refreshHistory();
   sessions(true).catch(error);
 }
+// Retry asks the server to drop the stored turn at seq and everything after it,
+// then answer again from what remains. A busy run is interrupted first, so a
+// long wait can be retried without cancelling by hand; the dropped turns stay
+// recoverable through the rolling backup.
+async function retryFrom(seq) {
+  if (!selected) return;
+  const name = selected;
+  if (!confirm('Retry from here? This drops this reply and every later turn, then asks the model to answer again. The dropped turns are kept as a rolling backup.')) return;
+  try {
+    await api('retry', {name, seq});
+    if (selected !== name) return;
+    disconnect(); const version = ++generation; historyRequest++;
+    await refreshHistory();
+    await loadSnapshot().catch(() => {});
+    if (version === generation) connect();
+    sessions(true).catch(() => {});
+  } catch (e) { error(e); }
+}
+
 // Inline editor for a user instruction. Rewinding is part of branching — the
 // later turns were written against the original wording, so keeping them would
 // produce a transcript that never happened — so the card asks for the new text
@@ -221,11 +240,11 @@ async function deleteSession(name) {
 function clearWorkspace() {
   disconnect(); generation++; selected = ''; selectedMode = '';
   setSessionURL('', true);
-  durable = []; liveSteps = []; currentStep = null; thinking = '';
+  durable = []; liveSteps = []; currentStep = null; thinking = ''; replyNavCards = [];
   liveCard = null; liveType = ''; liveText = ''; historyOffset = 0; historyTotal = 0; followTail = true;
   sessionBusy = false; liveModel = ''; modelDirty = false; roleDirty = false; cwdDirty = false; reasoningDirty = false; modelBlocked = false;
   $('trust-all').checked = false;
-  $('history').replaceChildren(); clearPending(); $('live-progress').replaceChildren(); $('notes-widget').hidden = true; $('error').textContent = '';
+  $('history').replaceChildren(); $('reply-nav').hidden = true; clearPending(); $('live-progress').replaceChildren(); $('notes-widget').hidden = true; $('error').textContent = '';
   clearReasoning(); clearReasoningLog(); contextEstimate = null; usageSnapshot({});
   reasoningMetadata('');
   compactAfterMetadata(0, false);

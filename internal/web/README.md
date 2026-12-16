@@ -239,7 +239,13 @@ rejected; there is no URL authentication.
   default. `POST /api/compact-after`: `{ "name": "...", "compact_after": N }`; 200
   `{ "ok": true }`. `0` means never compact automatically, a negative value
   clears the override back to the configured default. Requires an idle session;
-  changing it retires the runtime.
+  changing it retires the runtime. The override is persisted per session, so a
+  serve restart keeps it.
+- `POST /api/retry`: `{ "name": "...", "seq": N, "backup": true|false }`; 202
+  `{ "ok": true }`. Drops the stored turn at `seq` and every later turn, then
+  asks the model to answer again from what remains (a resumed run, not a new
+  instruction). A running activation is interrupted first; `backup` behaves like
+  `/api/rewind`'s. `seq < 0` is 400, an unknown session 404.
 - `POST /api/delete`: `{ "name": "..." }`; 200 `{ "ok": true }`. Requires an idle
   session (else 409); a missing session is 404. The idle runtime is retired and
   its entry dropped, and the stored history is removed. The browser confirms
@@ -247,6 +253,9 @@ rejected; there is no URL authentication.
 - `POST /api/service/demote`: `{ "name": "..." }`; 200 `{ "ok": true }`. Removes a
   session's schedule, watchers and queued events, keeping the transcript; refused
   while the session is running or leads a group.
+- The composer/card Retry pill calls `POST /api/retry`; it is also the quick
+  way out of a stalled model wait (the server interrupts the run before
+  truncating).
 - `POST /api/rewind`: `{ "name": "...", "keep": N, "backup": true|false }`;
   202 `{ "ok": true }`. Requires an idle session (else 409); `keep < 0` is 400.
   Keeps the first `keep` turns and drops the rest, retiring the runtime. `backup`
