@@ -4,10 +4,12 @@
 @media (max-width: 1150px) {
     /* At this width the side panels become drawers over the conversation. The
        header stays above them (a higher z-index) so the button that opened a
-       drawer can close it; --drawer-top is the room it occupies, and the phone
-       block raises it for its own taller header. */
+       drawer can close it; --drawer-top is the room it occupies. JS overwrites
+       it with the header's measured height (so a wrapped status line never
+       tucks tabs behind it and a short one leaves no empty band); the values
+       here are the fallback when the DOM cannot be measured. */
     :root {
-        --drawer-top: 76px;
+        --drawer-top: 68px;
     }
     #app {
         grid-template-columns: 220px minmax(0, 1fr);
@@ -25,6 +27,14 @@
         padding-top: var(--drawer-top);
         max-height: 100dvh;
         overflow-y: auto;
+    }
+    /* In a drawer the tab row is the top of the panel, so the wide screen's
+       roomy header padding would be dead space under the header. */
+    #activity > header {
+        padding: 8px 12px 6px;
+    }
+    #context-pane {
+        padding-top: 8px;
     }
     #app.activity-open #activity {
         display: flex;
@@ -61,7 +71,7 @@
    screen's fixed reading column. */
 @media (max-width: 800px) {
     :root {
-        --drawer-top: 112px;
+        --drawer-top: 84px;
     }
     #app {
         grid-template-columns: minmax(0, 1fr);
@@ -82,6 +92,21 @@
     }
     #app.sessions-open #sidebar {
         display: flex;
+    }
+    /* The masthead was two centered lines for a wide column that no longer
+       exists: one line beside the host identity leaves the list the room. */
+    #sidebar .brand {
+        display: flex;
+        align-items: baseline;
+        justify-content: center;
+        gap: 8px;
+    }
+    #sidebar .brand h1 {
+        font-size: 18px;
+    }
+    #sidebar .brand .identity {
+        margin: 0;
+        text-align: left;
     }
     main > header {
         /* The header is two rows at every width; the phone only tightens the padding,

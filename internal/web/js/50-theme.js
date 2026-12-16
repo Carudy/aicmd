@@ -76,6 +76,20 @@ function applySidebarTab(tab) {
 // starts expanded.
 const phoneQuery = typeof matchMedia === 'function' ? matchMedia('(max-width: 800px)') : null;
 function phoneLayout() { return !!(phoneQuery && phoneQuery.matches); }
+// The drawer's top gap is the header's measured height, not a guess: the
+// stylesheet's --drawer-top is only the fallback (tests, first paint). A
+// wrapped status line must not tuck tabs behind the header and a short one
+// must not leave a band of empty drawer above them.
+function syncDrawerTop() {
+  if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
+  const header = document.querySelector('main > header');
+  const root = document.documentElement;
+  if (!header || !root || !root.style) return;
+  const height = typeof header.getBoundingClientRect === 'function'
+    ? header.getBoundingClientRect().height
+    : (header.offsetHeight || 0);
+  if (height > 0) setCssVar(root, '--drawer-top', Math.ceil(height) + 'px');
+}
 function storedChoice(key) { try { const v = localStorage.getItem(key); return v === null ? null : v === '1'; } catch (_) { return null; } }
 
 // ── Column widths ────────────────────────────────────────────────

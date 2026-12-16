@@ -107,8 +107,10 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 // layout: a desktop dock left visible in a phone-height viewport is the bug this
 // whole change is about. A listener is optional in the test double, so guard it.
 if (phoneQuery && typeof phoneQuery.addEventListener === 'function') {
-  phoneQuery.addEventListener('change', () => { applyLayoutDefaults(); if (!phoneLayout()) closeDrawers(); });
+  phoneQuery.addEventListener('change', () => { applyLayoutDefaults(); syncDrawerTop(); if (!phoneLayout()) closeDrawers(); });
 }
+if (typeof addEventListener === 'function') addEventListener('resize', syncDrawerTop);
+syncDrawerTop();
 
 controls();
 applyTheme(initialTheme());
